@@ -48,7 +48,7 @@ export default function Place() {
             <View style={[styles.wmk, { borderColor: c.fa }]}>
               <Text style={{ color: c.fa, fontSize: 10.5, fontWeight: '800', letterSpacing: 1 }}>DEMO</Text>
             </View>
-            <Say size={25} align="center" style={{ lineHeight: 36 }}>
+            <Say size={25} align="center" leading={1.44}>
               {meta.hostFace ? <Face k={meta.hostFace} /> : <Pic k={meta.hostPhoto} />}
               <B>{meta.hostFace ? meta.host : P.providerName}</B>
               {'\n'}

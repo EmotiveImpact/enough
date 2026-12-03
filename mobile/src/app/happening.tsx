@@ -143,7 +143,7 @@ export default function Happening() {
         <Text style={styles.fine}>Confirm by {fmtShortDate(agg.offer!.closesAt)}, 6 pm</Text>
       </View>
 
-      <Header lead="mark" still />
+      <Header lead="back" still />
     </View>
   );
 }

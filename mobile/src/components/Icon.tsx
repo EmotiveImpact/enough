@@ -2,7 +2,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 export type IconName =
   | 'cut' | 'clock' | 'gbp' | 'box' | 'cal' | 'back' | 'check' | 'alert' | 'arrow'
-  | 'pin' | 'plus' | 'bell' | 'minus' | 'close';
+  | 'pin' | 'plus' | 'bell' | 'minus' | 'close' | 'moon' | 'sun';
 
 const BOLD: IconName[] = ['alert', 'check', 'arrow'];
 
@@ -51,6 +51,13 @@ export function Icon({ name, size = 20, color = '#202435' }: { name: IconName; s
       {name === 'plus' && <Path d="M5 12h14M12 5v14" {...p} />}
       {name === 'minus' && <Path d="M5 12h14" {...p} />}
       {name === 'close' && <Path d="M18 6 6 18M6 6l12 12" {...p} />}
+      {name === 'moon' && <Path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" {...p} />}
+      {name === 'sun' && (
+        <>
+          <Circle cx={12} cy={12} r={4} {...p} />
+          <Path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" {...p} />
+        </>
+      )}
       {name === 'bell' && (
         <Path
           d="M10.27 21a2 2 0 0 0 3.46 0M3.26 15.33A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.67C19.41 13.96 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.41 5.96-2.74 7.33"

@@ -139,7 +139,7 @@ export default function Home() {
             )}
           </Say>
 
-          <Eyebrow style={{ marginTop: 34 }}>Near you</Eyebrow>
+          <Eyebrow style={{ marginTop: 34 }}>Near you · South London</Eyebrow>
           <PlanCard
             p={trims}
             slug={TRIMS}
@@ -170,7 +170,7 @@ export default function Home() {
           <Text style={{ color: c.mu, fontSize: 13, marginTop: 2 }}>Coming in the neighbourhood pilot</Text>
         </View>
       </Animated.ScrollView>
-      <Header scrollY={y} lead="mark" loc="South London" darkAt={[10, 90]} />
+      <Header scrollY={y} lead="theme" darkAt={[10, 90]} />
     </View>
   );
 }
