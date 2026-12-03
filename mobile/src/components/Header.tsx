@@ -169,8 +169,8 @@ const styles = StyleSheet.create({
   },
   capLight: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.75)' },
   capDark: { borderRadius: CAP / 2, backgroundColor: 'rgba(24,25,31,0.95)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.09)' },
-  row: { ...StyleSheet.absoluteFillObject, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6 },
-  centre: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  row: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6 },
+  centre: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   wm: { fontSize: 23, fontWeight: '800', letterSpacing: -1 },
   ib: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
   badge: {
