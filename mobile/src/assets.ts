@@ -1,7 +1,6 @@
-import type { ImageSourcePropType } from 'react-native';
-
 // Sample photos. People: randomuser.me. Places and things: Unsplash.
-export const faces: Record<string, ImageSourcePropType> = {
+// require() of a bundled image gives a number, which every Image accepts.
+export const faces: Record<string, number> = {
   ada: require('../assets/people/ada.jpg'),
   bola: require('../assets/people/bola.jpg'),
   chen: require('../assets/people/chen.jpg'),
@@ -23,7 +22,7 @@ export const faces: Record<string, ImageSourcePropType> = {
   kemi: require('../assets/people/kemi.jpg'),
 };
 
-export const photos: Record<string, ImageSourcePropType> = {
+export const photos: Record<string, number> = {
   barber1: require('../assets/photos/barber1.jpg'),
   barber2: require('../assets/photos/barber2.jpg'),
   barber3: require('../assets/photos/barber3.jpg'),
