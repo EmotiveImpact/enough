@@ -1,0 +1,1026 @@
+<!doctype html>
+<html lang="en-GB" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Enough. · clickable prototype</title>
+<meta name="description" content="Enough turns “I’d do that if…” into plans neighbours can make together. Clickable prototype with sample data.">
+<style>
+:root{
+  --canvas:#F6F5EF;--surface:#FFFFFF;--ink:#202435;--muted:#62677A;--faint:#A4A8B6;--line:#E7E5DC;
+  --action:#3346D5;--action-ink:#3346D5;--on-action:#fff;--soft:#E8EBFC;--soft-ink:#1E2A8A;
+  --ok-bg:#DBF4E6;--ok-ink:#155337;--ok:#22A565;--warn-bg:#FFF0D9;--warn-ink:#5A3A00;--warn:#D98A00;
+  --chip:#EFEDE5;--scrim:rgba(20,22,32,.45);--focus:#3346D5;color-scheme:light;
+}
+[data-theme="dark"]{
+  --canvas:#121317;--surface:#1C1E24;--ink:#F2F1EC;--muted:#9A9EAD;--faint:#62667A;--line:#2C2F37;
+  --action:#4457E6;--action-ink:#9AA6FF;--on-action:#fff;--soft:#20264D;--soft-ink:#C9CFFF;
+  --ok-bg:#143326;--ok-ink:#93E2B8;--ok:#2DBE76;--warn-bg:#3A2A10;--warn-ink:#F5D08F;--warn:#E9A23B;
+  --chip:#262830;--scrim:rgba(0,0,0,.6);--focus:#9AA6FF;color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--canvas);color:var(--ink)}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;font-size:16px;line-height:1.4}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:10px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+a{color:var(--action-ink)}
+
+/* layout */
+.top{position:sticky;top:0;z-index:5;background:var(--canvas);border-bottom:1px solid transparent}
+.top-in{max-width:1200px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:12px 20px;min-height:64px}
+.wordmark{font-size:26px;font-weight:800;letter-spacing:-.04em;text-decoration:none;color:var(--ink)}
+.wordmark i{font-style:normal;color:var(--action-ink)}
+.area{font-size:14px;color:var(--muted);margin-right:auto}
+.pill{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 11px;border-radius:15px;background:var(--warn-bg);color:var(--warn-ink);font-size:13px;font-weight:650}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--warn)}
+.iconbtn{min-width:44px;min-height:44px;border-radius:22px;border:1px solid var(--line);background:var(--surface);display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;cursor:pointer;font-size:14px;font-weight:600}
+.layout{max-width:1200px;margin:0 auto;padding:0 20px 40px}
+@media (min-width:980px){
+  .layout{display:grid;grid-template-columns:380px minmax(0,1fr);gap:32px;align-items:start}
+  .list-col{position:sticky;top:76px}
+  .detail-col{background:var(--surface);border-radius:32px;padding:28px 32px 0;min-height:calc(100vh - 110px);display:flex;flex-direction:column}
+  .detail-col .card,.detail-col .pcard{background:var(--canvas)}
+  .detail-col .actionbar{background:var(--surface)}
+}
+@media (max-width:979px){
+  body.in-detail .list-col{display:none}
+  body:not(.in-detail) .detail-col{display:none}
+}
+.detail-col{max-width:640px;width:100%}
+.grow{flex:1}
+
+/* text */
+.eyebrow{font-size:13px;font-weight:650;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.hero{font-size:clamp(34px,9vw,44px);line-height:1.04;font-weight:750;letter-spacing:-.035em;margin:6px 0 22px}
+h1.title{font-size:clamp(26px,6.5vw,32px);line-height:1.1;font-weight:750;letter-spacing:-.03em;margin:0}
+h1.title:focus{outline:none}
+.meta{font-size:15px;color:var(--muted);margin:6px 0 0;line-height:1.45}
+.stack>*+*{margin-top:12px}
+.card{background:var(--surface);border-radius:24px;padding:18px}
+
+/* cards */
+.pcard{display:block;width:100%;text-align:left;background:var(--surface);border:2px solid transparent;border-radius:28px;padding:20px;cursor:pointer;text-decoration:none;color:inherit}
+.pcard[aria-current="page"]{border-color:var(--ink)}
+.pcard .row{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.pcard .tt{font-size:21px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
+.pcard .pl{font-size:14px;color:var(--muted);margin-top:4px}
+.price{flex:none;font-size:15px;font-weight:700;background:var(--canvas);border-radius:12px;padding:7px 10px}
+.pcard .bottom{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;font-size:14px}
+.tag{font-size:13px;font-weight:650;padding:5px 10px;border-radius:10px;white-space:nowrap}
+.tag.need{background:var(--warn-bg);color:var(--warn-ink)}
+.tag.ok{background:var(--ok-bg);color:var(--ok-ink)}
+.tag.off{background:var(--chip);color:var(--muted)}
+.dash{border:1.5px dashed var(--line);border-radius:28px;padding:18px 20px;color:var(--muted);font-size:15px}
+
+/* progress */
+.count{display:flex;align-items:flex-end;gap:10px;margin-top:22px}
+.count .n{font-size:clamp(76px,22vw,96px);font-weight:750;letter-spacing:-.06em;line-height:.82;font-variant-numeric:tabular-nums}
+.count .of{font-size:21px;font-weight:600;color:var(--muted);padding-bottom:3px}
+.count .dot{width:14px;height:14px;border-radius:50%;background:var(--action);align-self:flex-start;margin-top:4px}
+.count.ok .dot{background:var(--ok)}
+.segs{display:flex;gap:4px;margin-top:16px}
+.segs span{flex:1;height:8px;border-radius:4px;background:var(--chip)}
+.segs.dense{gap:2px}.segs.dense span{border-radius:2px}
+.segs .on{background:var(--ink)}
+.segs .ok{background:var(--ok)}
+.segs .proj{background:repeating-linear-gradient(-45deg,var(--action) 0 3px,transparent 3px 6px);box-shadow:inset 0 0 0 1.5px var(--action)}
+.segs .lost{background:repeating-linear-gradient(-45deg,var(--warn) 0 3px,transparent 3px 6px)}
+.sub{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--muted);margin-top:10px}
+.sub b{color:var(--ink)}
+.sub .draft{color:var(--action-ink);font-weight:600}
+
+/* signature sentence */
+.terms{font-size:clamp(25px,7vw,30px);line-height:1.3;font-weight:600;letter-spacing:-.025em;color:var(--faint);margin:28px 0 0}
+.terms .fixed{color:var(--ink)}
+.tok{display:inline;background:none;border:0;padding:0 0 1px;margin:0;font:inherit;letter-spacing:inherit;color:var(--ink);cursor:pointer;
+  border-bottom:2.5px dotted var(--faint);border-radius:0}
+.tok:hover{border-bottom-color:var(--ink)}
+.tok.changed{color:var(--action-ink);border-bottom-color:var(--action-ink)}
+.tok.bad{border-bottom-color:var(--warn)}
+.tok[disabled]{cursor:default;border-bottom-color:transparent}
+.ic{display:inline-grid;place-items:center;width:1.05em;height:1.05em;border-radius:8px;background:var(--surface);box-shadow:0 0 0 1px var(--line);vertical-align:-.12em;margin-right:.18em}
+.ic svg{width:.6em;height:.6em}
+.hint{font-size:14px;color:var(--muted);margin-top:10px}
+
+/* reason */
+.reason{display:flex;gap:12px;align-items:flex-start;border-radius:20px;padding:14px 16px;font-size:16px;line-height:1.4;font-weight:550;margin-top:18px}
+.reason .ri{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center}
+.reason .ri svg{width:16px;height:16px}
+.reason small{display:block;font-weight:400;opacity:.9;margin-top:2px;font-size:14.5px}
+.reason.warn{background:var(--warn-bg);color:var(--warn-ink)}.reason.warn .ri{background:var(--warn);color:#2B1B00}
+.reason.ok{background:var(--ok-bg);color:var(--ok-ink)}.reason.ok .ri{background:var(--ok);color:#06200F}
+.reason.info{background:var(--soft);color:var(--soft-ink)}.reason.info .ri{background:var(--action);color:#fff}
+.reason.off{background:var(--chip);color:var(--ink)}.reason.off .ri{background:var(--faint);color:var(--canvas)}
+
+/* provider places */
+.places{margin-top:22px}
+.places h2{font-size:15px;font-weight:650;margin:0 0 10px}
+.slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.slot{min-height:44px;border-radius:12px;display:grid;place-items:center;font-size:14px;font-weight:650;background:var(--chip);color:var(--faint);font-variant-numeric:tabular-nums}
+.slot.full{text-decoration:line-through}
+.slot.open{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+.slot.mine{background:var(--ink);color:var(--canvas);text-decoration:none}
+.slot.pinned{background:var(--ok);color:#06200F;text-decoration:none}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);margin-top:10px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.bar{height:12px;border-radius:6px;background:var(--chip);overflow:hidden;display:flex}
+.bar span{background:var(--ink)}
+
+/* actions */
+.actionbar{position:sticky;bottom:0;margin:24px -20px 0;padding:14px 20px calc(16px + env(safe-area-inset-bottom));
+  background:var(--canvas);box-shadow:0 -1px 0 var(--line)}
+@media (min-width:980px){.actionbar{margin:auto -32px 0;padding:24px 32px 28px}}
+.summary{font-size:14px;color:var(--muted);text-align:center;margin:0 0 10px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:58px;border:0;border-radius:20px;
+  background:var(--action);color:var(--on-action);font-size:17px;font-weight:650;cursor:pointer;text-decoration:none}
+.btn.dark{background:var(--ink);color:var(--canvas)}
+.btn.ghost{background:transparent;color:var(--ink);min-height:48px;font-size:15.5px;font-weight:600;margin-top:4px}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.row2{display:flex;gap:8px}.row2>*{flex:1}
+.back{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface);display:inline-grid;place-items:center;cursor:pointer;color:var(--ink)}
+.back svg{width:20px;height:20px}
+@media (max-width:480px){.area{display:none}.detail-top .pill{display:none}}
+.detail-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;min-height:44px}
+@media (min-width:980px){.detail-top .back{visibility:hidden}}
+.linkbtn{background:none;border:0;color:var(--action-ink);font-weight:650;font-size:15px;cursor:pointer;min-height:44px;padding:0 6px}
+
+/* review / receipt */
+.kv{display:flex;justify-content:space-between;gap:12px;padding:15px 0;border-top:1px solid var(--line);font-size:16px}
+.kv:first-child{border-top:0;padding-top:2px}
+.kv span{color:var(--muted)}.kv b{font-weight:600;text-align:right}
+.total{font-size:44px;font-weight:750;letter-spacing:-.04em;line-height:1}
+.ticket{background:var(--ink);color:var(--canvas);border-radius:28px;padding:22px;position:relative}
+.ticket .tk{font-size:13px;opacity:.65;text-transform:uppercase;letter-spacing:.07em;padding-right:70px}
+.ticket .big{font-size:56px;font-weight:750;letter-spacing:-.05em;line-height:1;margin-top:8px}
+.ticket .ln{font-size:17px;margin-top:6px;opacity:.9}
+.ticket hr{border:0;border-top:1.5px dashed currentColor;opacity:.3;margin:18px -22px}
+.ticket .wm{position:absolute;top:20px;right:20px;font-size:11px;font-weight:750;letter-spacing:.1em;border:1.5px solid currentColor;opacity:.7;border-radius:8px;padding:4px 7px}
+
+/* banners & toast */
+.banner{border-radius:18px;padding:12px 16px;font-size:15px;margin:0 0 14px;background:var(--warn-bg);color:var(--warn-ink)}
+.banner button{margin-top:8px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:50;max-width:min(92vw,480px);background:var(--ink);color:var(--canvas);padding:14px 18px;border-radius:16px;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+
+/* dialogs */
+dialog{border:0;padding:0;background:var(--surface);color:var(--ink);width:min(100vw,560px);max-height:92vh;border-radius:30px;
+  box-shadow:0 30px 80px rgba(0,0,0,.35)}
+dialog::backdrop{background:var(--scrim)}
+@media (max-width:620px){dialog{margin:auto 0 0;width:100vw;max-width:100vw;border-radius:30px 30px 0 0}}
+.dlg{padding:12px 22px 22px;display:flex;flex-direction:column;max-height:92vh}
+.dlg .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 14px}
+.dlg h2{font-size:22px;letter-spacing:-.02em;margin:0}
+.dlg .body{overflow:auto;margin:10px -22px 0;padding:0 22px}
+.dlg .foot{padding-top:14px}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px;border-top:1px solid var(--line);font-size:17px;font-weight:550;cursor:pointer}
+.opt:first-child{border-top:0}
+.opt small{display:block;font-size:13.5px;color:var(--muted);font-weight:400}
+.opt small.full{color:var(--warn-ink)}
+.opt small.fit{color:var(--ok-ink)}
+.opt input{width:24px;height:24px;accent-color:var(--action);flex:none}
+.err{color:var(--warn-ink);background:var(--warn-bg);border-radius:12px;padding:8px 12px;font-size:14px;margin-top:10px}
+.money{display:flex;align-items:center;gap:10px;margin:16px 0}
+.money .step{width:56px;height:56px;border-radius:18px;border:1px solid var(--line);background:var(--canvas);font-size:26px;cursor:pointer}
+.money label{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;font-size:44px;font-weight:750;letter-spacing:-.04em}
+.money input{width:3.2ch;border:0;background:transparent;font-size:44px;font-weight:750;letter-spacing:-.04em;text-align:left}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:var(--canvas);cursor:pointer;font-weight:600}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--canvas);border-color:var(--ink)}
+
+/* scenario editor */
+.ed h3{font-size:15px;margin:22px 0 8px}
+.ed .preset{display:block;width:100%;text-align:left;min-height:52px;padding:10px 14px;border-radius:14px;border:1px solid var(--line);background:var(--canvas);cursor:pointer;margin-top:8px}
+.ed .preset b{display:block;font-size:15px}.ed .preset span{font-size:13.5px;color:var(--muted)}
+.field{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;border-top:1px solid var(--line);font-size:15px}
+.field:first-of-type{border-top:0}
+.field input[type=number],.field input[type=text]{width:96px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--canvas);padding:0 10px;text-align:right}
+.field input[type=checkbox]{width:22px;height:22px;accent-color:var(--action)}
+.nb{border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-top:8px}
+.nb .r{display:flex;gap:8px;align-items:center}
+.nb input[type=text]{flex:1;min-width:0;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--canvas);padding:0 10px}
+.nb input[type=number]{width:76px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--canvas);padding:0 8px;text-align:right}
+.nb .w{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.nb .w label{display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:0 10px;border-radius:10px;background:var(--canvas);font-size:13.5px;cursor:pointer}
+.nb .rm{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--canvas);cursor:pointer}
+footer.note{max-width:1200px;margin:0 auto;padding:0 20px 40px;font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-cut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-gbp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M17 7.5A4 4 0 0 0 9.5 8V20M6 20h12M6.5 13h8"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 8h18l-2 12H5zM8 8l4-5 4 5"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 6v8M12 18.5v.01"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+</svg>
+
+<header class="top">
+  <div class="top-in">
+    <a class="wordmark" href="#/" aria-label="Enough. Home">Enough<i>.</i></a>
+    <span class="area">South London</span>
+    <span class="pill">Demo</span>
+    <button class="iconbtn" id="themeBtn" type="button"></button>
+  </div>
+</header>
+
+<div id="app"></div>
+<div id="live" class="sr" aria-live="polite" aria-atomic="true"></div>
+<div id="toastHost"></div>
+<dialog id="dlg" aria-labelledby="dlgTitle"></dialog>
+
+<footer class="note">Clickable prototype. Every neighbour, provider and place here is synthetic sample data, and your choices are kept only in this browser. No payments, accounts or bookings.</footer>
+
+<noscript><p style="padding:20px">This prototype needs JavaScript.</p></noscript>
+
+<script>
+"use strict";
+/* ============================================================
+   Time & money (Europe/London, GBP in pence)
+   ============================================================ */
+const TZ = 'Europe/London';
+const partsFmt = new Intl.DateTimeFormat('en-GB',{timeZone:TZ,year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',hourCycle:'h23'});
+function londonParts(ms){
+  const o={}; for(const p of partsFmt.formatToParts(new Date(ms))) o[p.type]=p.value;
+  return {y:+o.year,mo:+o.month,d:+o.day,h:+o.hour,mi:+o.minute};
+}
+function londonToUtc(y,mo,d,h,mi){
+  const guess=Date.UTC(y,mo-1,d,h,mi);
+  const p=londonParts(guess);
+  const off=Date.UTC(p.y,p.mo-1,p.d,p.h,p.mi)-guess;
+  return guess-off;
+}
+const fmtWeekday=ms=>new Intl.DateTimeFormat('en-GB',{timeZone:TZ,weekday:'long'}).format(ms);
+const fmtLongDate=ms=>new Intl.DateTimeFormat('en-GB',{timeZone:TZ,weekday:'long',day:'numeric',month:'long'}).format(ms);
+const fmtShortDate=ms=>new Intl.DateTimeFormat('en-GB',{timeZone:TZ,weekday:'short',day:'numeric',month:'short'}).format(ms);
+function fmtTime(ms){
+  const p=londonParts(ms); const h12=p.h%12||12; const ap=p.h<12?'am':'pm';
+  return p.mi===0?`${h12} ${ap}`:`${h12}.${String(p.mi).padStart(2,'0')} ${ap}`;
+}
+function fmtClock(ms){const p=londonParts(ms);return `${String(p.h).padStart(2,'0')}:${String(p.mi).padStart(2,'0')}`}
+function money(minor){const whole=minor%100===0;return '£'+(whole?(minor/100).toString():(minor/100).toFixed(2))}
+const WORDS=['no','one','two','three','four','five','six','seven','eight','nine','ten'];
+const word=n=>WORDS[n]||String(n);
+function listOr(a){return a.length<=1?(a[0]||''):a.slice(0,-1).join(', ')+' or '+a[a.length-1]}
+function listAnd(a){return a.length<=1?(a[0]||''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=> (crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
+const clone=o=>JSON.parse(JSON.stringify(o));
+
+/* Next Saturday whose 11 am is at least 72 hours away. */
+function demoSaturday(nowMs){
+  const p=londonParts(nowMs);
+  for(let i=0;i<21;i++){
+    const dt=new Date(Date.UTC(p.y,p.mo-1,p.d+i));
+    if(dt.getUTCDay()!==6) continue;
+    const y=dt.getUTCFullYear(),mo=dt.getUTCMonth()+1,d=dt.getUTCDate();
+    if(londonToUtc(y,mo,d,11,0)-nowMs>=72*3600e3) return {y,mo,d};
+  }
+}
+function dayOffset(base,n){const dt=new Date(Date.UTC(base.y,base.mo-1,base.d+n));return {y:dt.getUTCFullYear(),mo:dt.getUTCMonth()+1,d:dt.getUTCDate()}}
+const at=(day,h,mi)=>new Date(londonToUtc(day.y,day.mo,day.d,h,mi)).toISOString();
+
+/* ============================================================
+   Fixtures
+   ============================================================ */
+const SCHEMA=1;
+const YOU='you';
+const NAMES=['Ada','Bola','Chen','Dami','Esi','Femi','Grace','Hana','Ife','Jude','Kofi','Lola','Maya','Nia','Ola','Priya','Rae','Sol','Tayo','Uche','Vik','Wren'];
+
+function seedBarber(nowMs){
+  const sat=demoSaturday(nowMs), sun=dayOffset(sat,1), fri=dayOffset(sat,-1);
+  const times=[[9,0],[9,30],[10,0],[10,30],[11,0],[11,30],[12,0],[12,30]];
+  const windows=times.map(([h,m])=>{const id='w-'+String(h).padStart(2,'0')+String(m).padStart(2,'0');
+    const s=at(sun,h,m); return {id,startsAt:s,endsAt:new Date(Date.parse(s)+30*60e3).toISOString()}});
+  const offerId='offer-trims-1';
+  const slots=windows.map(w=>({id:'trim-'+w.id.slice(2),offerId,windowId:w.id,capacity:1}));
+  const pledges=windows.slice(0,7).map((w,i)=>({participantId:'n'+(i+1),name:NAMES[i],sample:true,maxPriceMinor:1800,windowIds:[w.id],
+    firstSavedAt:new Date(nowMs-(9-i)*3600e3).toISOString(),updatedAt:new Date(nowMs-(9-i)*3600e3).toISOString(),status:'active'}));
+  return {schema:SCHEMA,instanceId:uid(),revision:0,clock:'live',
+    proposal:{id:'sunday-trims-brixton',slug:'sunday-trims-brixton',title:'Sunday trims in Brixton',kind:'appointment',area:'Brixton',
+      description:'A barber opens on Sunday morning if enough neighbours book.',item:'a trim',unitLabel:'trim',unitPlural:'appointments',
+      providerName:"Kemi's Barbers",providerNoun:'provider',where:'Brixton, SW2',groupNoun:'people',personNoun:'person'},
+    windows,offer:{id:offerId,version:1,priceMinor:1800,currency:'GBP',minParticipants:8,closesAt:at(fri,18,0),status:'open'},
+    slots,pledges,reservations:[],receipts:{},
+    visitorDefault:{maxPriceMinor:1800,windowIds:['w-1000']}};
+}
+function seedVeg(nowMs){
+  const sat=demoSaturday(nowMs), fri=dayOffset(sat,-1);
+  const windows=[
+    {id:'w-fri',label:'Friday evening',startsAt:at(fri,17,0),endsAt:at(fri,19,0)},
+    {id:'w-sat',label:'Saturday',startsAt:at(sat,11,0),endsAt:at(sat,13,0)}];
+  const offerId='offer-veg-1';
+  const slots=[{id:'veg-sat',offerId,windowId:'w-sat',capacity:24}];
+  const pledges=Array.from({length:19},(_,i)=>({participantId:'h'+(i+1),name:NAMES[i],sample:true,maxPriceMinor:1200,windowIds:['w-sat'],
+    firstSavedAt:new Date(nowMs-(30-i)*3600e3).toISOString(),updatedAt:new Date(nowMs-(30-i)*3600e3).toISOString(),status:'active'}));
+  return {schema:SCHEMA,instanceId:uid(),revision:0,clock:'live',
+    proposal:{id:'veg-box-our-street',slug:'veg-box-our-street',title:'A veg box for our street',kind:'group',area:'Herne Hill',
+      description:'A local farm delivers to one pickup point if enough households order.',item:'one box',unitLabel:'box',unitPlural:'boxes',
+      providerName:'Loughborough Farm',providerNoun:'supplier',where:'Herne Hill, SE24',groupNoun:'households',personNoun:'household'},
+    windows,offer:{id:offerId,version:1,priceMinor:1200,currency:'GBP',minParticipants:20,closesAt:at(fri,18,0),status:'open'},
+    slots,pledges,reservations:[],receipts:{},
+    visitorDefault:{maxPriceMinor:1200,windowIds:['w-fri']}};
+}
+const EXAMPLES={'sunday-trims-brixton':seedBarber,'veg-box-our-street':seedVeg};
+const ORDER=Object.keys(EXAMPLES);
+
+/* ============================================================
+   Matcher (pure). Capacitated bipartite matching via augmenting paths.
+   ============================================================ */
+const byTime=agg=>{const st={};agg.windows.forEach(w=>st[w.id]=Date.parse(w.startsAt));return st};
+function match(agg,nowMs){
+  const o=agg.offer, st=byTime(agg);
+  const minimum=o?o.minParticipants:0;
+  const pledges=agg.pledges.filter(p=>p.status==='active');
+  const lifecycle=!o?'NO_OFFER':(o.status!=='open'||nowMs>=Date.parse(o.closesAt))?'CLOSED':'OPEN';
+  const slots=(o?agg.slots.filter(s=>s.offerId===o.id):[]).slice().sort((a,b)=>(st[a.windowId]-st[b.windowId])||a.id.localeCompare(b.id));
+  const reservations=agg.reservations.filter(r=>r.status==='active'&&o&&r.offerId===o.id&&r.offerVersion===o.version);
+  const room={}; slots.forEach(s=>room[s.id]=s.capacity);
+  const alloc=new Map(), pinned=new Set();
+  reservations.forEach(r=>{pinned.add(r.participantId);alloc.set(r.participantId,r.slotId);room[r.slotId]=(room[r.slotId]||0)-1});
+  const queue=pledges.filter(p=>!pinned.has(p.participantId))
+    .sort((a,b)=>(Date.parse(a.firstSavedAt)-Date.parse(b.firstSavedAt))||a.participantId.localeCompare(b.participantId));
+  const edges=new Map();
+  queue.forEach(p=>edges.set(p.participantId,(o&&p.maxPriceMinor>=o.priceMinor)?slots.filter(s=>p.windowIds.includes(s.windowId)&&room[s.id]>0):[]));
+  const held={}; slots.forEach(s=>held[s.id]=[]);
+  function augment(pid,seen){
+    for(const s of edges.get(pid)){
+      if(seen.has(s.id)) continue; seen.add(s.id);
+      if(held[s.id].length<room[s.id]){held[s.id].push(pid);alloc.set(pid,s.id);return true}
+      for(let i=0;i<held[s.id].length;i++){
+        const q=held[s.id][i];
+        if(augment(q,seen)){held[s.id][i]=pid;alloc.set(pid,s.id);return true}
+      }
+    }
+    return false;
+  }
+  if(lifecycle==='OPEN') queue.forEach(p=>augment(p.participantId,new Set()));
+  const matched=lifecycle==='OPEN'?alloc.size:pinned.size;
+  const res={lifecycle,interested:pledges.length,matched,confirmed:pinned.size,minimum,ready:lifecycle==='OPEN'&&matched>=minimum,
+    alloc,pinned,slots,held,room,offer:o};
+  res.reasonFor=p=>reason(agg,res,p);
+  return res;
+}
+function reason(agg,m,p){
+  if(m.lifecycle==='NO_OFFER') return {code:'NO_OFFER'};
+  if(m.lifecycle==='CLOSED') return {code:'OFFER_CLOSED',confirmed:m.pinned.has(p.participantId)};
+  if(m.pinned.has(p.participantId)) return {code:'CONFIRMED',slotId:m.alloc.get(p.participantId)};
+  if(p.maxPriceMinor<m.offer.priceMinor) return {code:'PRICE_TOO_HIGH',need:m.offer.priceMinor,max:p.maxPriceMinor};
+  const offered=new Set(m.slots.map(s=>s.windowId));
+  if(!p.windowIds.some(w=>offered.has(w))) return {code:'TIME_NOT_OFFERED'};
+  const slotId=m.alloc.get(p.participantId);
+  if(!slotId) return {code:'COMPATIBLE_SLOT_FULL',windowIds:p.windowIds.filter(w=>offered.has(w))};
+  if(m.ready) return {code:'READY',slotId};
+  return {code:'NEEDS_MORE_MATCHES',slotId,short:m.minimum-m.matched};
+}
+const nowFor=agg=>agg.clock==='afterDeadline'?Date.parse(agg.offer.closesAt)+60e3:Date.now();
+
+/* ============================================================
+   Persistence (prototype: localStorage; the build will use IndexedDB)
+   ============================================================ */
+const KEY=slug=>`enough.demo.${slug}.v${SCHEMA}`;
+const storageOK=(()=>{try{localStorage.setItem('__e','1');localStorage.removeItem('__e');return true}catch(e){return false}})();
+const memStore={};
+let simulateFailure=false;
+function validAgg(a){return a&&a.schema===SCHEMA&&a.proposal&&Array.isArray(a.windows)&&Array.isArray(a.pledges)&&Array.isArray(a.slots)&&Array.isArray(a.reservations)&&typeof a.revision==='number'}
+function readAgg(slug){
+  if(!EXAMPLES[slug]) return {missing:true};
+  if(!storageOK){ if(!memStore[slug]) memStore[slug]=EXAMPLES[slug](Date.now()); return {agg:clone(memStore[slug]),readOnly:true}; }
+  const raw=localStorage.getItem(KEY(slug));
+  if(!raw){const a=EXAMPLES[slug](Date.now()); writeAgg(slug,a,true); return {agg:a}}
+  try{const a=JSON.parse(raw); return validAgg(a)?{agg:a}:{invalid:true}}catch(e){return {invalid:true}}
+}
+function writeAgg(slug,a,initial){
+  if(!storageOK) return false;
+  if(simulateFailure&&!initial) return false;
+  try{const s=JSON.stringify(a);localStorage.setItem(KEY(slug),s);return localStorage.getItem(KEY(slug))===s}catch(e){return false}
+}
+
+/* ============================================================
+   Commands (one write boundary)
+   ============================================================ */
+function validTerms(agg,t){
+  const ids=new Set(agg.windows.map(w=>w.id));
+  if(!Array.isArray(t.windowIds)||!t.windowIds.length||!t.windowIds.every(w=>ids.has(w))) return 'Pick at least one time.';
+  if(!Number.isInteger(t.maxPriceMinor)||t.maxPriceMinor<0) return 'Enter a budget of £0 or more.';
+  return null;
+}
+function mutate(slug,expect,fn){
+  const r=readAgg(slug);
+  if(r.invalid) return {error:'INVALID'};
+  if(r.readOnly) return {error:'STORAGE'};
+  const a=r.agg;
+  if(expect&&expect.instanceId!==a.instanceId) return {error:'PLAN_CHANGED',why:'reset'};
+  if(expect&&expect.revision!==a.revision) return {error:'PLAN_CHANGED'};
+  const out=fn(a,nowFor(a));
+  if(out&&out.error) return out;
+  if(out&&out.noop) return out;
+  a.revision++;
+  if(!writeAgg(slug,a)) return {error:'STORAGE'};
+  return Object.assign({ok:true},out||{});
+}
+const myPledge=a=>a.pledges.find(p=>p.participantId===YOU&&p.status==='active');
+const myReservation=a=>a.reservations.find(r=>r.participantId===YOU&&r.status==='active'&&a.offer&&r.offerId===a.offer.id&&r.offerVersion===a.offer.version);
+
+const cmd={
+  getProposal(slug){
+    const r=readAgg(slug); if(!r.agg) return r;
+    const a=r.agg, now=nowFor(a), saved=match(a,now), mine=myPledge(a);
+    return {agg:a,now,saved,mine,reservation:myReservation(a),readOnly:!!r.readOnly,
+      myReason:mine?saved.reasonFor(mine):null};
+  },
+  previewTerms(agg,terms){
+    const a=clone(agg), now=nowFor(a);
+    let p=myPledge(a);
+    if(p){p.maxPriceMinor=terms.maxPriceMinor;p.windowIds=terms.windowIds.slice()}
+    else{a.pledges=a.pledges.filter(x=>x.participantId!==YOU);p={participantId:YOU,maxPriceMinor:terms.maxPriceMinor,windowIds:terms.windowIds.slice(),firstSavedAt:new Date(now).toISOString(),status:'active'};a.pledges.push(p)}
+    const m=match(a,now);
+    return {projected:m,reason:m.reasonFor(p),slotId:m.alloc.get(YOU)||null};
+  },
+  saveTerms(slug,terms,expect){
+    return mutate(slug,expect,(a,now)=>{
+      if(match(a,now).lifecycle!=='OPEN') return {error:'OFFER_CLOSED'};
+      if(myReservation(a)) return {error:'HAS_PLACE'};
+      const bad=validTerms(a,terms); if(bad) return {error:'INVALID_TERMS',message:bad};
+      const iso=new Date(now).toISOString();
+      const p=myPledge(a);
+      if(p){p.maxPriceMinor=terms.maxPriceMinor;p.windowIds=terms.windowIds.slice();p.updatedAt=iso}
+      else{a.pledges=a.pledges.filter(x=>x.participantId!==YOU);
+        a.pledges.push({participantId:YOU,maxPriceMinor:terms.maxPriceMinor,windowIds:terms.windowIds.slice(),firstSavedAt:iso,updatedAt:iso,status:'active'})}
+    });
+  },
+  withdrawTerms(slug,expect){
+    return mutate(slug,expect,(a,now)=>{
+      if(myReservation(a)) return {error:'HAS_PLACE'};
+      const p=myPledge(a); if(!p) return {noop:true};
+      p.status='withdrawn';p.updatedAt=new Date(now).toISOString();
+    });
+  },
+  confirmPlace(slug,req){
+    const r=readAgg(slug); if(!r.agg) return {error:r.invalid?'INVALID':'STORAGE'};
+    const prior=r.agg.receipts[req.requestId];
+    if(prior&&r.agg.instanceId===req.instanceId) return {ok:true,reservationId:prior,repeat:true};
+    const existing=myReservation(r.agg);
+    if(existing&&existing.offerVersion===req.offerVersion&&existing.slotId===req.slotId) return {ok:true,reservationId:existing.id,repeat:true};
+    return mutate(slug,{instanceId:req.instanceId,revision:req.revision},(a,now)=>{
+      const m=match(a,now);
+      if(m.lifecycle==='CLOSED') return {error:'OFFER_CLOSED'};
+      if(!a.offer||a.offer.id!==req.offerId||a.offer.version!==req.offerVersion) return {error:'PLAN_CHANGED'};
+      if(!m.ready||m.alloc.get(YOU)!==req.slotId) return {error:'PLAN_CHANGED'};
+      const slot=a.slots.find(s=>s.id===req.slotId), w=a.windows.find(x=>x.id===slot.windowId);
+      const id='res-'+uid();
+      a.reservations.push({id,proposalId:a.proposal.id,offerId:a.offer.id,offerVersion:a.offer.version,slotId:slot.id,participantId:YOU,
+        confirmedAt:new Date(now).toISOString(),status:'active',
+        termsSnapshot:{priceMinor:a.offer.priceMinor,currency:a.offer.currency,item:a.proposal.unitLabel,startsAt:w.startsAt,endsAt:w.endsAt}});
+      a.receipts[req.requestId]=id;
+      return {reservationId:id};
+    });
+  },
+  resetDemo(slug){
+    const a=EXAMPLES[slug](Date.now());
+    if(!storageOK){memStore[slug]=a;return {ok:true}}
+    return writeAgg(slug,a,true)?{ok:true}:{error:'STORAGE'};
+  },
+  applyScenario(slug,expect,edit){
+    return mutate(slug,expect,(a)=>{
+      const err=edit(a); if(err) return {error:'INVALID_TERMS',message:err};
+    });
+  }
+};
+
+/* ============================================================
+   UI state & helpers
+   ============================================================ */
+const ui={drafts:{},reviewReq:{},lastLive:'',toastT:null};
+const winById=(a,id)=>a.windows.find(w=>w.id===id);
+const slotById=(a,id)=>a.slots.find(s=>s.id===id);
+function winLabel(a,w){return a.proposal.kind==='appointment'?fmtTime(Date.parse(w.startsAt)):w.label}
+function winLong(a,w){const s=Date.parse(w.startsAt),e=Date.parse(w.endsAt);return `${fmtTime(s)} – ${fmtTime(e)}`}
+function sortedWins(a,ids){const st=byTime(a);return ids.slice().sort((x,y)=>st[x]-st[y])}
+function sameTerms(x,y){return !!(x&&y)&&x.maxPriceMinor===y.maxPriceMinor&&x.windowIds.slice().sort().join()===y.windowIds.slice().sort().join()}
+function getDraft(slug,v){
+  const d=ui.drafts[slug];
+  if(d&&d.instanceId===v.agg.instanceId) return d;
+  const base=v.mine?{maxPriceMinor:v.mine.maxPriceMinor,windowIds:v.mine.windowIds.slice()}:clone(v.agg.visitorDefault);
+  return ui.drafts[slug]=Object.assign(base,{instanceId:v.agg.instanceId});
+}
+function offeredPhrase(a){
+  const st=byTime(a);
+  const days=[...new Set(a.slots.filter(s=>s.offerId===a.offer.id).sort((x,y)=>st[x.windowId]-st[y.windowId]).map(s=>fmtWeekday(Date.parse(winById(a,s.windowId).startsAt))))];
+  return a.proposal.kind==='group'?`${listOr(days)} collection`:`${listOr(days)} appointments`;
+}
+function reasonCopy(a,r,ctx){
+  const P=a.proposal;
+  switch(r.code){
+    case 'NO_OFFER':return {tone:'off',t:'Waiting for a provider offer.'};
+    case 'OFFER_CLOSED':return {tone:'off',t:'This offer has closed.',s:r.confirmed?'Your demo place was conditional and has expired with the offer.':'No more terms or places can be added.'};
+    case 'PRICE_TOO_HIGH':return {tone:'warn',t:`The ${P.providerNoun} needs ${money(r.need)} per ${P.personNoun==='household'?'box':'person'}. Your maximum is ${money(r.max)}.`};
+    case 'TIME_NOT_OFFERED':return {tone:'warn',t:`This ${P.providerNoun}’s offer is for ${offeredPhrase(a)}.`,
+      s:a.slots.filter(s=>s.offerId===a.offer.id).map(s=>{const w=winById(a,s.windowId);return `${P.kind==='group'?'Pickup':'Times'}: ${fmtShortDate(Date.parse(w.startsAt))}, ${winLong(a,w)}`}).slice(0,1)[0]};
+    case 'COMPATIBLE_SLOT_FULL':{
+      const labels=sortedWins(a,r.windowIds).map(id=>winLabel(a,winById(a,id)));
+      const t=P.kind==='group'?`The ${listAnd(labels)} pickup is full in this plan.`:
+        (labels.length===1?`The ${labels[0]} slot is full in this plan.`:`The ${listAnd(labels)} slots are full in this plan.`);
+      return {tone:'warn',t,s:ctx&&ctx.fix&&ctx.fix.short?`${ctx.fix.short} is still open.`:'Add another time or wait for a place.'};
+    }
+    case 'NEEDS_MORE_MATCHES':{
+      const noun=r.short===1?P.personNoun:P.groupNoun;
+      return {tone:'info',t:`Your terms fit. The plan needs ${word(r.short)} more ${noun}.`,s:`Your place: ${placeText(a,r.slotId)}.`};
+    }
+    case 'READY':return {tone:'ok',t:'Terms saved. Enough '+P.groupNoun+' match.',s:`Your place: ${placeText(a,r.slotId)}. Review it before you confirm.`};
+    case 'CONFIRMED':return {tone:'ok',t:'Your demo place is confirmed.',s:`${placeText(a,r.slotId)}. To change your terms, reset this example.`};
+  }
+}
+function placeText(a,slotId){const s=slotById(a,slotId),w=winById(a,s.windowId);
+  return a.proposal.kind==='group'?`${fmtWeekday(Date.parse(w.startsAt))} pickup, ${winLong(a,w)}`:`${fmtWeekday(Date.parse(w.startsAt))} at ${fmtTime(Date.parse(w.startsAt))}`}
+
+/* Find one change that would make the draft fit. */
+function findFix(v,draft,r){
+  const a=v.agg,P=a.proposal;
+  if(r.code==='PRICE_TOO_HIGH') return {label:`Raise to ${money(r.need)}`,terms:{maxPriceMinor:r.need,windowIds:draft.windowIds}};
+  if(r.code==='TIME_NOT_OFFERED'||r.code==='COMPATIBLE_SLOT_FULL'){
+    const st=byTime(a);
+    const cand=a.slots.filter(s=>s.offerId===a.offer.id).sort((x,y)=>st[x.windowId]-st[y.windowId]).map(s=>s.windowId);
+    for(const wid of cand){
+      if(draft.windowIds.length===1&&draft.windowIds[0]===wid) continue;
+      const t={maxPriceMinor:draft.maxPriceMinor,windowIds:[wid]};
+      const p=cmd.previewTerms(a,t);
+      if(p.slotId){const w=winById(a,wid);
+        return {label:P.kind==='group'?`Switch to ${fmtWeekday(Date.parse(w.startsAt))}`:`Try ${winLabel(a,w)}`,terms:t,short:winLabel(a,w)}}
+    }
+  }
+  return null;
+}
+
+/* ============================================================
+   Rendering
+   ============================================================ */
+const icon=(id,cls='')=>`<svg class="${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+function segs(total,filled,extra,cls){
+  const dense=total>12?' dense':'';
+  let h=`<div class="segs${dense}" aria-hidden="true">`;
+  for(let i=0;i<total;i++){const c=i<filled?cls:(i<filled+extra?'proj':'');h+=`<span class="${c}"></span>`}
+  return h+'</div>';
+}
+function tagFor(v){
+  const s=v.saved;
+  if(s.lifecycle==='CLOSED') return `<span class="tag off">Closed</span>`;
+  if(v.reservation) return `<span class="tag ok">You’re confirmed</span>`;
+  if(s.ready) return `<span class="tag ok">Enough match</span>`;
+  const short=s.minimum-s.matched;
+  return `<span class="tag need">Needs ${word(short)} more</span>`;
+}
+function renderList(active){
+  let h=`<div class="list-col"><div class="eyebrow">South London</div><p class="hero">What would you make happen?</p><div class="stack">`;
+  for(const slug of ORDER){
+    const v=cmd.getProposal(slug);
+    if(!v.agg){h+=`<a class="pcard" href="#/plans/${slug}"><div class="tt">${slug}</div><div class="pl">This example needs a reset.</div></a>`;continue}
+    const a=v.agg,s=v.saved,w0=Date.parse(a.windows.find(w=>a.slots.some(x=>x.windowId===w.id)).startsAt);
+    const when=a.proposal.kind==='group'?`${fmtShortDate(w0)} pickup · ${a.proposal.area}`:`${fmtShortDate(w0)} · ${a.slots.length} appointments`;
+    h+=`<a class="pcard" href="#/plans/${slug}" ${active===slug?'aria-current="page"':''}>
+      <div class="row"><div><div class="tt">${esc(a.proposal.title)}</div><div class="pl">${when}</div></div><span class="price">${money(a.offer.priceMinor)}</span></div>
+      ${segs(s.minimum,Math.min(s.matched,s.minimum),0,s.ready?'ok':'on')}
+      <div class="bottom"><span><b>${s.matched} of ${s.minimum}</b> matched</span>${tagFor(v)}</div></a>`;
+  }
+  h+=`<div class="dash">Propose something for your street<br><small>Coming in the neighbourhood pilot</small></div></div></div>`;
+  return h;
+}
+function sentence(v,draft,locked,bad){
+  const a=v.agg,P=a.proposal;
+  const saved=v.mine;
+  const timeChanged=saved&&draft.windowIds.slice().sort().join()!==saved.windowIds.slice().sort().join();
+  const priceChanged=saved&&draft.maxPriceMinor!==saved.maxPriceMinor;
+  const labels=sortedWins(a,draft.windowIds).map(id=>winLabel(a,winById(a,id)));
+  const dis=locked?'disabled':'';
+  const badT=bad==='TIME_NOT_OFFERED'||bad==='COMPATIBLE_SLOT_FULL', badP=bad==='PRICE_TOO_HIGH';
+  const tt=`<button class="tok ${timeChanged?'changed':''} ${badT?'bad':''}" data-act="times" ${dis} aria-label="Times: ${esc(listOr(labels))}. Change">`;
+  const pt=`<button class="tok ${priceChanged?'changed':''} ${badP?'bad':''}" data-act="budget" ${dis} aria-label="Maximum price: ${money(draft.maxPriceMinor)}. Change">`;
+  if(P.kind==='appointment'){
+    const day=fmtWeekday(Date.parse(winById(a,draft.windowIds[0]).startsAt));
+    return `<p class="terms">I’m in for <span class="fixed"><span class="ic">${icon('cut')}</span>${P.item}</span> on <span class="fixed">${day}</span> at ${tt}<span class="ic">${icon('clock')}</span>${esc(listOr(labels))}</button> for up to ${pt}<span class="ic">${icon('gbp')}</span>${money(draft.maxPriceMinor)}</button>.</p>`;
+  }
+  return `<p class="terms">I’m in for <span class="fixed"><span class="ic">${icon('box')}</span>${P.item}</span> collected ${tt}<span class="ic">${icon('cal')}</span>${esc(listOr(labels))}</button> for up to ${pt}<span class="ic">${icon('gbp')}</span>${money(draft.maxPriceMinor)}</button>.</p>`;
+}
+function reasonBox(c){
+  const ic=c.tone==='ok'?'check':c.tone==='info'?'arrow':'alert';
+  return `<div class="reason ${c.tone}"><span class="ri">${icon(ic)}</span><div>${esc(c.t)}${c.s?`<small>${esc(c.s)}</small>`:''}</div></div>`;
+}
+function places(v,highlightSlot){
+  const a=v.agg,s=v.saved;
+  if(a.proposal.kind==='appointment'){
+    const mySaved=s.alloc.get(YOU);
+    let h=`<section class="places" aria-label="Provider places"><h2>Places${s.slots[0]?' · '+fmtLongDate(Date.parse(winById(a,s.slots[0].windowId).startsAt)):''}</h2><div class="slots">`;
+    for(const sl of s.slots){
+      const w=winById(a,sl.windowId), taken=(sl.capacity-(s.room[sl.id]||0))+(s.held[sl.id]||[]).length;
+      const isMine=mySaved===sl.id, pinned=isMine&&v.reservation, full=taken>=sl.capacity;
+      const cls=pinned?'pinned':isMine?'mine':highlightSlot===sl.id?'open':full?'full':'open';
+      const st=pinned?'your confirmed place':isMine?'your place':full?'full':'open';
+      h+=`<span class="slot ${cls}" title="${fmtClock(Date.parse(w.startsAt))} ${st}"><span aria-hidden="true">${fmtClock(Date.parse(w.startsAt))}</span><span class="sr">${fmtTime(Date.parse(w.startsAt))}, ${st}</span></span>`;
+    }
+    return h+`</div><div class="legend"><span><i style="background:var(--chip)"></i>Full in this plan</span><span><i style="background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--line)"></i>Open</span><span><i style="background:var(--ink)"></i>Your place</span></div></section>`;
+  }
+  const sl=s.slots[0]; if(!sl) return '';
+  const w=winById(a,sl.windowId), used=(sl.capacity-(s.room[sl.id]||0))+(s.held[sl.id]||[]).length;
+  return `<section class="places" aria-label="Pickup capacity"><h2>${fmtShortDate(Date.parse(w.startsAt))} pickup, ${winLong(a,w)}</h2>
+    <div class="bar" aria-hidden="true"><span style="width:${Math.min(100,used/sl.capacity*100)}%"></span></div>
+    <div class="legend"><span>${used} of ${sl.capacity} boxes allocated</span><span>${Math.max(0,sl.capacity-used)} spare</span></div></section>`;
+}
+function banners(v){
+  let h='';
+  if(v.readOnly||!storageOK) h+=`<div class="banner" role="note">Saving is unavailable in this browser, so you’re seeing the starting sample. You can explore the terms, but nothing will be kept.</div>`;
+  if(simulateFailure) h+=`<div class="banner" role="note">Storage failure is being simulated. Saves and confirmations will fail. Turn this off in “Edit this demo”.</div>`;
+  if(v.agg&&v.agg.clock==='afterDeadline') h+=`<div class="banner" role="note">The demo clock is set after the deadline.</div>`;
+  return h;
+}
+function detailTop(slug,backTo){
+  return `<div class="detail-top"><button class="back" data-go="${backTo}" aria-label="Back">${icon('back')}</button>
+    <span style="display:flex;gap:6px;align-items:center"><span class="pill">Demo · sample neighbours</span><button class="linkbtn" data-act="edit">Edit this demo</button></span></div>`;
+}
+function renderProposal(slug){
+  const v=cmd.getProposal(slug);
+  if(v.missing) return `<div class="detail-col"><h1 class="title" tabindex="-1">Proposal not found</h1><p class="meta"><a href="#/">Back to proposals</a></p></div>`;
+  if(v.invalid) return `<div class="detail-col"><h1 class="title" tabindex="-1">This example’s saved data can’t be read</h1><p class="meta">Reset it to start again from the sample.</p><div class="actionbar"><button class="btn" data-act="reset">Reset this example</button></div></div>`;
+  const a=v.agg,P=a.proposal,o=a.offer,s=v.saved;
+  const draft=getDraft(slug,v);
+  const locked=!!v.reservation||s.lifecycle!=='OPEN';
+  const savedTerms=v.mine?{maxPriceMinor:v.mine.maxPriceMinor,windowIds:v.mine.windowIds}:null;
+  const dirty=!locked&&(!savedTerms||!sameTerms(savedTerms,draft));
+  let pv=null,reasonC,fix=null,actions='',summary='',projExtra=0;
+  if(s.lifecycle!=='OPEN'){ reasonC=reasonCopy(a,{code:s.lifecycle==='NO_OFFER'?'NO_OFFER':'OFFER_CLOSED',confirmed:!!v.reservation}); actions=`<button class="btn" data-go="#/">Back to proposals</button>`; }
+  else if(v.reservation){ reasonC=reasonCopy(a,v.myReason); actions=`<button class="btn" data-go="#/plans/${slug}/receipt">View my demo receipt</button>`; }
+  else if(dirty){
+    pv=cmd.previewTerms(a,draft);
+    const r=pv.reason, P2=pv.projected;
+    if(r.code==='READY'||r.code==='NEEDS_MORE_MATCHES'){
+      const becomesReady=P2.ready&&!s.ready;
+      reasonC={tone:'info',t:becomesReady?`Saving your terms could make it ${P2.matched} of ${P2.minimum}.`:'Your terms fit. Save them to join.',
+        s:becomesReady?'Your terms fit. Save them to join.':(P2.ready?`Your place would be ${placeText(a,pv.slotId)}.`:`The plan would still need ${word(P2.minimum-P2.matched)} more.`)};
+      actions=`<button class="btn" data-act="save">Save my terms</button>`;
+      const labels=sortedWins(a,draft.windowIds).map(id=>winLabel(a,winById(a,id)));
+      summary=`Saves: ${fmtShortDate(Date.parse(winById(a,draft.windowIds[0]).startsAt))}, ${listOr(labels)}, up to ${money(draft.maxPriceMinor)}. You don’t pay anything.`;
+    } else {
+      fix=findFix(v,draft,r);
+      reasonC=reasonCopy(a,r,{fix});
+      actions=fix?`<button class="btn" data-act="fix">${esc(fix.label)}</button><button class="btn ghost" data-act="save">Save anyway</button>`:`<button class="btn" data-act="save">Save my terms</button>`;
+    }
+    projExtra=Math.max(0,Math.min(P2.matched,s.minimum)-Math.min(s.matched,s.minimum));
+    if(savedTerms) actions+=`<button class="btn ghost" data-act="discard">Discard changes</button>`;
+  } else {
+    const r=v.myReason;
+    if(r.code==='READY'){reasonC=reasonCopy(a,r);actions=`<button class="btn" data-go="#/plans/${slug}/review">Review your ${P.kind==='group'?'box':'place'}</button>`}
+    else{fix=findFix(v,draft,r);reasonC=reasonCopy(a,r,{fix});
+      if(r.code==='COMPATIBLE_SLOT_FULL') reasonC.t=reasonC.t.replace(/^/, 'Terms saved. ');
+      actions=fix?`<button class="btn" data-act="fix">${esc(fix.label)}</button>`:''}
+    actions+=`<button class="btn ghost" data-act="withdraw">Withdraw my terms</button>`;
+  }
+  const pctOk=s.ready;
+  const showProj=pv&&pv.projected.matched!==s.matched;
+  const projTxt=showProj?`<span class="draft">▨ If you save: ${pv.projected.matched} of ${pv.projected.minimum}</span>`:'';
+  const live=`${s.matched} of ${s.minimum} matched. ${reasonC.t}`;
+  queueLive(live);
+  return `<div class="detail-col">${detailTop(slug,'#/')}${banners(v)}
+    <h1 class="title" tabindex="-1">${esc(P.title)}</h1>
+    <p class="meta">${esc(P.providerName)} offers ${money(o.priceMinor)} a ${P.unitLabel} if ${o.minParticipants} ${P.groupNoun} join. Closes ${fmtShortDate(Date.parse(o.closesAt))}, ${fmtTime(Date.parse(o.closesAt))}.</p>
+    <div class="count ${pctOk?'ok':''}"><span class="n">${s.matched}</span><span class="of">of ${s.minimum} matched</span><span class="dot" aria-hidden="true"></span></div>
+    ${segs(s.minimum,Math.min(s.matched,s.minimum),projExtra,pctOk?'ok':'on')}
+    <div class="sub"><span><b>${s.interested}</b> interested</span><span><b>${s.confirmed}</b> confirmed</span>${showProj?'<span>Saved result</span>':''}${projTxt}</div>
+    ${sentence(v,draft,locked,(pv?pv.reason:v.myReason||{}).code)}
+    ${locked&&v.reservation?'<p class="hint">Your terms are locked while your place is confirmed.</p>':''}
+    ${reasonBox(reasonC)}
+    ${places(v,pv&&pv.slotId)}
+    <div class="grow"></div>
+    <div class="actionbar">${summary?`<p class="summary">${esc(summary)}</p>`:''}${actions}</div>
+  </div>`;
+}
+function renderReview(slug){
+  const v=cmd.getProposal(slug); if(!v.agg) return renderProposal(slug);
+  const a=v.agg,P=a.proposal,s=v.saved;
+  if(v.reservation){location.replace(`#/plans/${slug}/receipt`);return ''}
+  const slotId=s.alloc.get(YOU);
+  if(!s.ready||!slotId||s.lifecycle!=='OPEN'){setTimeout(()=>{toast('That place isn’t available to review right now. Here’s the current plan.');go(`#/plans/${slug}`)});return ''}
+  const sl=slotById(a,slotId),w=winById(a,sl.windowId);
+  const req=ui.reviewReq[slug]&&ui.reviewReq[slug].slotId===slotId&&ui.reviewReq[slug].revision===a.revision?ui.reviewReq[slug]:
+    (ui.reviewReq[slug]={requestId:uid(),slotId,revision:a.revision,instanceId:a.instanceId,offerId:a.offer.id,offerVersion:a.offer.version});
+  const what=P.kind==='group'?`One veg box from ${P.providerName}`:`One trim at ${P.providerName}`;
+  return `<div class="detail-col">${detailTop(slug,`#/plans/${slug}`)}${banners(v)}
+    <div class="eyebrow">Review your place</div>
+    <h1 class="title" tabindex="-1" style="margin-top:6px">${esc(what)}</h1>
+    <div class="card" style="margin-top:20px">
+      <div class="kv"><span>Day</span><b>${fmtLongDate(Date.parse(w.startsAt))}</b></div>
+      <div class="kv"><span>${P.kind==='group'?'Pickup':'Time'}</span><b>${winLong(a,w)}</b></div>
+      <div class="kv"><span>Where</span><b>${esc(P.where)}</b></div>
+      <div class="kv"><span>Offer</span><b>Version ${a.offer.version}</b></div>
+      <div class="kv" style="align-items:flex-end"><span>Price</span><span class="total">${money(a.offer.priceMinor)}</span></div>
+    </div>
+    <p class="meta" style="margin-top:16px">This is a demo. Confirming reserves this sample place in your browser. No money moves and nothing is booked with a real provider.</p>
+    <div class="grow"></div>
+    <div class="actionbar"><button class="btn dark" data-act="confirm" data-req="${req.requestId}">Confirm my demo place</button></div>
+  </div>`;
+}
+function renderReceipt(slug){
+  const v=cmd.getProposal(slug); if(!v.agg) return renderProposal(slug);
+  const a=v.agg,P=a.proposal,s=v.saved,r=v.reservation;
+  if(!r){setTimeout(()=>go(`#/plans/${slug}`));return ''}
+  const t=r.termsSnapshot,st=Date.parse(t.startsAt);
+  queueLive('Your demo place is confirmed.');
+  return `<div class="detail-col"><div class="detail-top"><button class="back" data-go="#/plans/${slug}" aria-label="Back">${icon('back')}</button><span class="pill">Demo receipt</span></div>${banners(v)}
+    <h1 class="title" tabindex="-1" style="margin-bottom:18px">Your demo place is confirmed.</h1>
+    <div class="ticket"><span class="wm">DEMO</span>
+      <div class="tk">${esc(P.title)}</div>
+      <div class="big">${P.kind==='group'?fmtWeekday(st):fmtClock(st).replace(':','.')}</div>
+      <div class="ln">${P.kind==='group'?`${fmtLongDate(st)} · pickup ${fmtTime(st)} – ${fmtTime(Date.parse(t.endsAt))}`:`${fmtLongDate(st)} · ${esc(P.providerName)}`}</div>
+      <hr><div style="display:flex;justify-content:space-between;font-size:15px"><span style="opacity:.65">One ${t.item}</span><b>£${(t.priceMinor/100).toFixed(2)}</b></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <div class="eyebrow" style="font-size:12px">Group</div>
+      <div style="font-size:17px;font-weight:650;margin-top:6px">${s.matched} of ${s.minimum} matched · ${s.confirmed} confirmed</div>
+      <p class="meta" style="font-size:14px">In a live run, ${esc(P.providerName)} locks the plan once ${s.minimum} ${P.groupNoun} confirm. Until then this place is conditional.</p>
+    </div>
+    <div class="grow"></div>
+    <div class="actionbar"><button class="btn" data-go="#/">Back to proposals</button><button class="btn ghost" data-act="reset">Reset this example</button></div>
+  </div>`;
+}
+function renderEmptyDetail(){return `<div class="detail-col"><p class="eyebrow" style="margin-top:8px">Two sample plans</p><h1 class="title" tabindex="-1">Open a proposal to set your terms.</h1><p class="meta">Each one already has some neighbours interested. Your terms decide whether it happens.</p></div>`}
+
+/* ============================================================
+   Router
+   ============================================================ */
+let lastRoute='';
+function route(){
+  const h=location.hash.replace(/^#/,'')||'/';
+  const m=h.match(/^\/plans\/([^/]+)(?:\/(review|receipt))?\/?$/);
+  return m?{slug:decodeURIComponent(m[1]),sub:m[2]||''}:{slug:null};
+}
+function go(h){if(location.hash===h)render();else location.hash=h}
+function render(){
+  const r=route(), app=document.getElementById('app');
+  document.body.classList.toggle('in-detail',!!r.slug);
+  let detail=!r.slug?renderEmptyDetail():r.sub==='review'?renderReview(r.slug):r.sub==='receipt'?renderReceipt(r.slug):renderProposal(r.slug);
+  app.innerHTML=`<main class="layout">${renderList(r.slug)}${detail}</main>`;
+  const key=location.hash;
+  if(key!==lastRoute){lastRoute=key;const t=app.querySelector('h1.title');
+    if(t&&r.slug) t.focus({preventScroll:true}); window.scrollTo(0,0);}
+  flushLive();
+}
+let pendingLive='';
+function queueLive(s){pendingLive=s}
+function flushLive(){if(pendingLive&&pendingLive!==ui.lastLive){document.getElementById('live').textContent=pendingLive;ui.lastLive=pendingLive}pendingLive=''}
+function toast(msg){
+  const host=document.getElementById('toastHost');
+  host.innerHTML=`<div class="toast" role="status">${esc(msg)}</div>`;
+  clearTimeout(ui.toastT);ui.toastT=setTimeout(()=>host.innerHTML='',4200);
+}
+function failMsg(res){
+  switch(res.error){
+    case 'STORAGE':return 'Your browser couldn’t save this, so nothing changed. Try again, or reset this example.';
+    case 'PLAN_CHANGED':return res.why==='reset'?'This example was reset in another tab. Showing the fresh sample.':'This plan changed since you looked. Here’s the current result to review again.';
+    case 'OFFER_CLOSED':return 'This offer has closed, so nothing can be saved or confirmed.';
+    case 'HAS_PLACE':return 'Your place is confirmed, so your terms are locked. Reset the example to start again.';
+    case 'INVALID_TERMS':return res.message||'Those terms aren’t valid.';
+    case 'INVALID':return 'This example’s saved data can’t be read. Reset it to start again.';
+    default:return 'Something went wrong. Nothing was saved.';
+  }
+}
+
+/* ============================================================
+   Actions
+   ============================================================ */
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-go]'); if(g){e.preventDefault();go(g.dataset.go);return}
+  const b=e.target.closest('[data-act]'); if(!b||b.disabled) return;
+  const r=route(), slug=r.slug, act=b.dataset.act;
+  if(act==='edit') return openEditor(slug);
+  if(!slug) return;
+  const v=cmd.getProposal(slug);
+  if(act==='reset'){
+    const res=cmd.resetDemo(slug);
+    delete ui.drafts[slug]; delete ui.reviewReq[slug];
+    toast(res.ok?'This example is back to its starting sample. The other example is unchanged.':failMsg(res));
+    return go(`#/plans/${slug}`);
+  }
+  if(!v.agg) return;
+  const expect={instanceId:v.agg.instanceId,revision:v.agg.revision};
+  const draft=getDraft(slug,v);
+  if(act==='times') return openTimes(slug,v,draft);
+  if(act==='budget') return openBudget(slug,v,draft);
+  if(act==='discard'){delete ui.drafts[slug];return render()}
+  if(act==='fix'){
+    const fix=findFix(v,draft,(v.mine&&sameTerms(v.mine,draft))?v.myReason:cmd.previewTerms(v.agg,draft).reason);
+    if(fix){Object.assign(draft,clone(fix.terms));render()}
+    return;
+  }
+  if(act==='save'){
+    b.disabled=true;
+    const res=cmd.saveTerms(slug,{maxPriceMinor:draft.maxPriceMinor,windowIds:draft.windowIds},expect);
+    if(res.ok) toast('Terms saved.'); else {toast(failMsg(res)); if(res.error==='PLAN_CHANGED') delete ui.drafts[slug];}
+    return render();
+  }
+  if(act==='withdraw'){
+    const res=cmd.withdrawTerms(slug,expect);
+    if(res.ok){delete ui.drafts[slug];toast('Your terms were withdrawn. You’re no longer counted.')} else toast(failMsg(res));
+    return render();
+  }
+  if(act==='confirm'){
+    const req=ui.reviewReq[slug]; if(!req) return render();
+    b.disabled=true; b.textContent='Confirming…';
+    const res=cmd.confirmPlace(slug,req);
+    if(res.ok){delete ui.reviewReq[slug];return go(`#/plans/${slug}/receipt`)}
+    toast(failMsg(res)); delete ui.reviewReq[slug];
+    return go(res.error==='PLAN_CHANGED'?`#/plans/${slug}/review`:`#/plans/${slug}`);
+  }
+});
+
+/* ---------- dialogs ---------- */
+const dlg=document.getElementById('dlg');
+let dlgReturn=null;
+function openDialog(html,onReady){
+  dlgReturn=document.activeElement;
+  dlg.innerHTML=`<div class="dlg"><div class="grab" aria-hidden="true"></div>${html}</div>`;
+  dlg.showModal(); onReady&&onReady();
+}
+dlg.addEventListener('close',()=>{if(dlgReturn&&document.contains(dlgReturn))dlgReturn.focus();});
+dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+
+function openTimes(slug,v,draft){
+  const a=v.agg,P=a.proposal,st=byTime(a);
+  const wins=a.windows.slice().sort((x,y)=>st[x.id]-st[y.id]);
+  const offered=new Set(a.slots.filter(s=>s.offerId===a.offer.id).map(s=>s.windowId));
+  const priceForCheck=Math.max(draft.maxPriceMinor,a.offer.priceMinor);
+  const rows=wins.map(w=>{
+    let status,cls='';
+    if(!offered.has(w.id)){status='Not in this offer';}
+    else{const p=cmd.previewTerms(a,{maxPriceMinor:priceForCheck,windowIds:[w.id]});
+      if(p.slotId){status='Open';cls='fit'}else{status='This time is full';cls='full'}}
+    const lbl=P.kind==='group'?`${w.label} · ${fmtTime(Date.parse(w.startsAt))} – ${fmtTime(Date.parse(w.endsAt))}`:fmtTime(Date.parse(w.startsAt));
+    return `<label class="opt"><span>${esc(lbl)}<small class="${cls}">${status}</small></span><input type="checkbox" name="w" value="${w.id}" ${draft.windowIds.includes(w.id)?'checked':''}></label>`;
+  }).join('');
+  openDialog(`<h2 id="dlgTitle">${P.kind==='group'?'When can you collect?':'Times you can make'}</h2>
+    <p class="meta">Pick every ${P.kind==='group'?'option':'time'} that works. More choices make a match more likely. Nobody else sees your choices.</p>
+    <form class="body" id="tf"><div role="group" aria-label="Times">${rows}</div><div id="terr" class="err" hidden>Pick at least one time.</div></form>
+    <div class="foot"><button class="btn" id="tdone" type="button">Done</button></div>`,()=>{
+    document.getElementById('tdone').onclick=()=>{
+      const ids=[...dlg.querySelectorAll('input[name=w]:checked')].map(i=>i.value);
+      if(!ids.length){document.getElementById('terr').hidden=false;return}
+      draft.windowIds=ids;dlg.close();render();
+    };
+  });
+}
+function openBudget(slug,v,draft){
+  const a=v.agg;
+  const quick=[...new Set([a.offer.priceMinor-200,a.offer.priceMinor,a.offer.priceMinor+200,a.offer.priceMinor+500].filter(x=>x>=0))];
+  openDialog(`<h2 id="dlgTitle">Most you’d pay</h2>
+    <p class="meta">Per ${a.proposal.unitLabel}. Only Enough sees this, never the ${a.proposal.providerNoun} or neighbours.</p>
+    <div class="money"><button class="step" type="button" id="bm" aria-label="£1 less">−</button>
+      <label for="bv">£<input id="bv" inputmode="decimal" value="${(draft.maxPriceMinor/100).toString()}" aria-label="Maximum price in pounds"></label>
+      <button class="step" type="button" id="bp" aria-label="£1 more">+</button></div>
+    <div class="chips" role="group" aria-label="Quick amounts">${quick.map(q=>`<button type="button" class="chip" data-q="${q}">${money(q)}</button>`).join('')}</div>
+    <div id="berr" class="err" hidden>Enter an amount of £0 or more, like 12 or 12.50.</div>
+    <div class="foot"><button class="btn" id="bdone" type="button">Done</button></div>`,()=>{
+    const inp=document.getElementById('bv');
+    const val=()=>{const t=inp.value.trim().replace(/^£/,'');if(!/^\d+(\.\d{1,2})?$/.test(t))return null;return Math.round(parseFloat(t)*100)};
+    const set=m=>{inp.value=(Math.max(0,m)/100).toString().replace(/\.(\d)$/,'.$10')};
+    document.getElementById('bm').onclick=()=>{const x=val();set((x==null?draft.maxPriceMinor:x)-100)};
+    document.getElementById('bp').onclick=()=>{const x=val();set((x==null?draft.maxPriceMinor:x)+100)};
+    dlg.querySelectorAll('[data-q]').forEach(c=>c.onclick=()=>set(+c.dataset.q));
+    document.getElementById('bdone').onclick=()=>{const x=val();if(x==null){document.getElementById('berr').hidden=false;return}
+      draft.maxPriceMinor=x;dlg.close();render()};
+    inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();document.getElementById('bdone').click()}});
+  });
+}
+
+/* ---------- scenario editor ---------- */
+const PRESETS={
+  'sunday-trims-brixton':[
+    {t:'Make the 10 am neighbour flexible',d:'Chen (10 am) can also do 12.30 pm. Pick 10 am and watch the solver move Chen to fit you both.',
+      f:a=>{const p=a.pledges.find(x=>x.participantId==='n3');if(p&&!p.windowIds.includes('w-1230'))p.windowIds.push('w-1230')}},
+    {t:'Raise the price to £20',d:'Your £18 budget no longer fits, and neither does anyone else’s.',f:a=>{a.offer.priceMinor=2000;bumpOffer(a)}},
+    {t:'Add a second chair at 12.30 pm',d:'Capacity at 12.30 pm goes from 1 to 2.',f:a=>{const s=a.slots.find(x=>x.id==='trim-1230');s.capacity=2;bumpOffer(a)}},
+  ],
+  'veg-box-our-street':[
+    {t:'Supplier also offers Friday evening',d:'Adds a Friday pickup for 10 boxes, so Friday terms can match.',
+      f:a=>{if(!a.slots.some(s=>s.windowId==='w-fri'))a.slots.push({id:'veg-fri',offerId:a.offer.id,windowId:'w-fri',capacity:10});bumpOffer(a)}},
+    {t:'Only 19 boxes available',d:'The pickup holds 19, so the 20th household can’t be served and the minimum drops to 19.',
+      f:a=>{a.slots.find(s=>s.id==='veg-sat').capacity=19;a.offer.minParticipants=19;bumpOffer(a)}},
+    {t:'Two neighbours drop out',d:'Withdraws two sample households, so the plan needs three more.',
+      f:a=>{a.pledges.filter(p=>p.sample&&p.status==='active').slice(-2).forEach(p=>p.status='withdrawn')}},
+  ]
+};
+function bumpOffer(a){
+  a.offer.version++;
+  a.reservations.filter(r=>r.status==='active').forEach(r=>{r.status='void';r.voidReason='The offer changed'});
+}
+function openEditor(slug){
+  if(!slug){toast('Open a proposal first.');return}
+  const v=cmd.getProposal(slug); if(!v.agg){return}
+  const a=v.agg,P=a.proposal,st=byTime(a);
+  const wins=a.windows.slice().sort((x,y)=>st[x.id]-st[y.id]);
+  const wl=w=>P.kind==='group'?w.label:fmtTime(Date.parse(w.startsAt));
+  const samples=a.pledges.filter(p=>p.sample&&p.status==='active');
+  const nbRow=(p,i)=>`<div class="nb" data-nb="${esc(p?p.participantId:'new-'+i)}">
+      <div class="r"><input type="text" aria-label="Name" value="${esc(p?p.name:'')}" placeholder="Name">
+      <input type="number" min="0" step="0.5" aria-label="Most they’d pay in pounds" value="${p?p.maxPriceMinor/100:a.offer.priceMinor/100}">
+      <button class="rm" type="button" data-rm aria-label="Remove ${esc(p?p.name:'neighbour')}">✕</button></div>
+      <div class="w">${wins.map(w=>`<label><input type="checkbox" value="${w.id}" ${p?(p.windowIds.includes(w.id)?'checked':''):(a.slots.some(s=>s.windowId===w.id)?'checked':'')}>${esc(wl(w))}</label>`).join('')}</div></div>`;
+  openDialog(`<h2 id="dlgTitle">Edit this demo</h2>
+    <p class="meta">Change the sample world for “${esc(P.title)}”. The other example isn’t affected.</p>
+    <div class="body ed" id="ed">
+      <h3>Quick scenarios</h3>
+      ${PRESETS[slug].map((p,i)=>`<button class="preset" type="button" data-preset="${i}"><b>${esc(p.t)}</b><span>${esc(p.d)}</span></button>`).join('')}
+      <h3>Offer</h3>
+      <label class="field">Price per ${P.unitLabel} (£)<input type="number" id="e-price" min="0" step="0.5" value="${a.offer.priceMinor/100}"></label>
+      <label class="field">Minimum ${P.groupNoun}<input type="number" id="e-min" min="1" step="1" value="${a.offer.minParticipants}"></label>
+      <label class="field">Demo clock is after the deadline<input type="checkbox" id="e-clock" ${a.clock==='afterDeadline'?'checked':''}></label>
+      <label class="field">Simulate a storage failure<input type="checkbox" id="e-fail" ${simulateFailure?'checked':''}></label>
+      <h3>Provider places</h3>
+      ${wins.map(w=>{const s=a.slots.find(x=>x.windowId===w.id&&x.offerId===a.offer.id);
+        return `<label class="field">${esc(P.kind==='group'?w.label+' pickup':wl(w))} <span style="display:flex;gap:8px;align-items:center">
+          <input type="number" min="0" step="1" data-cap="${w.id}" value="${s?s.capacity:0}" aria-label="Places at ${esc(wl(w))}, 0 for not offered"></span></label>`}).join('')}
+      <p class="hint">0 means the ${P.providerNoun} doesn’t offer that ${P.kind==='group'?'pickup':'time'}.</p>
+      <h3>Sample neighbours (${samples.length})</h3>
+      <div id="nbs">${samples.map((p,i)=>nbRow(p,i)).join('')}</div>
+      <button class="chip" type="button" id="addnb" style="margin-top:10px">+ Add a neighbour</button>
+      <div id="eerr" class="err" hidden></div>
+    </div>
+    <div class="foot row2"><button class="btn ghost" type="button" id="ecancel" style="margin:0">Cancel</button><button class="btn" type="button" id="eapply">Apply changes</button></div>`,()=>{
+    let n=0;
+    const nbs=document.getElementById('nbs');
+    nbs.addEventListener('click',e=>{const rm=e.target.closest('[data-rm]');if(rm)rm.closest('.nb').remove()});
+    document.getElementById('addnb').onclick=()=>{nbs.insertAdjacentHTML('beforeend',nbRow(null,n++));nbs.lastElementChild.querySelector('input').focus()};
+    document.getElementById('ecancel').onclick=()=>dlg.close();
+    dlg.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{
+      const p=PRESETS[slug][+b.dataset.preset];
+      const res=cmd.applyScenario(slug,{instanceId:a.instanceId,revision:a.revision},x=>{p.f(x)});
+      dlg.close(); toast(res.ok?`Applied: ${p.t}.`:failMsg(res)); render();
+    });
+    document.getElementById('eapply').onclick=()=>{
+      const wantFail=document.getElementById('e-fail').checked;
+      simulateFailure=false;
+      const err=m=>{const el=document.getElementById('eerr');el.textContent=m;el.hidden=false;el.scrollIntoView({block:'nearest'})};
+      const price=Math.round(parseFloat(document.getElementById('e-price').value)*100);
+      const min=parseInt(document.getElementById('e-min').value,10);
+      const caps={};dlg.querySelectorAll('[data-cap]').forEach(i=>caps[i.dataset.cap]=parseInt(i.value||'0',10));
+      if(!(price>=0)) return err('Enter a price of £0 or more.');
+      if(Object.values(caps).some(c=>!Number.isInteger(c)||c<0)) return err('Places must be whole numbers of 0 or more.');
+      const total=Object.values(caps).reduce((s,c)=>s+c,0);
+      if(!total) return err('Offer at least one place.');
+      if(!Number.isInteger(min)||min<1||min>total) return err(`The minimum must be between 1 and the total places (${total}).`);
+      const rows=[...nbs.querySelectorAll('.nb')].map(el=>({id:el.dataset.nb,name:el.querySelector('input[type=text]').value.trim()||'Neighbour',
+        max:Math.round(parseFloat(el.querySelector('input[type=number]').value)*100),wins:[...el.querySelectorAll('.w input:checked')].map(i=>i.value)}));
+      if(rows.some(r=>!(r.max>=0))) return err('Each neighbour needs a budget of £0 or more.');
+      if(rows.some(r=>!r.wins.length)) return err('Each neighbour needs at least one time.');
+      const clock=document.getElementById('e-clock').checked?'afterDeadline':'live';
+      const res=cmd.applyScenario(slug,{instanceId:a.instanceId,revision:a.revision},x=>{
+        const before=JSON.stringify([x.offer.priceMinor,x.offer.minParticipants,x.slots.map(s=>[s.windowId,s.capacity])]);
+        x.offer.priceMinor=price;x.offer.minParticipants=min;
+        x.slots=x.windows.filter(w=>caps[w.id]>0).map(w=>{const old=x.slots.find(s=>s.windowId===w.id);
+          return {id:old?old.id:'slot-'+w.id,offerId:x.offer.id,windowId:w.id,capacity:caps[w.id]}});
+        const after=JSON.stringify([x.offer.priceMinor,x.offer.minParticipants,x.slots.map(s=>[s.windowId,s.capacity])]);
+        if(before!==after) bumpOffer(x);
+        x.clock=clock;
+        const now=Date.now(); const keep=new Set(rows.map(r=>r.id));
+        x.pledges.forEach(p=>{if(p.sample&&p.status==='active'&&!keep.has(p.participantId))p.status='withdrawn'});
+        rows.forEach((r,i)=>{
+          let p=x.pledges.find(q=>q.participantId===r.id&&q.sample);
+          if(!p){p={participantId:'s-'+uid().slice(0,8),sample:true,firstSavedAt:new Date(now+i).toISOString(),status:'active'};x.pledges.push(p)}
+          p.name=r.name;p.maxPriceMinor=r.max;p.windowIds=r.wins;p.status='active';p.updatedAt=new Date(now).toISOString();
+        });
+      });
+      simulateFailure=wantFail;
+      dlg.close(); toast(res.ok?'Demo updated. The match was recalculated.':failMsg(res)); render();
+    };
+  });
+}
+
+/* ---------- theme ---------- */
+const THEMES=['system','light','dark'];
+function applyTheme(){
+  let t='system';try{t=localStorage.getItem('enough.theme')||'system'}catch(e){}
+  const dark=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme=dark?'dark':'light';
+  const b=document.getElementById('themeBtn');
+  b.innerHTML=`${icon(dark?'moon':'sun')}<span>${t==='system'?'Auto':t==='dark'?'Dark':'Light'}</span>`;
+  b.querySelector('svg').style.cssText='width:18px;height:18px';
+  b.setAttribute('aria-label',`Theme: ${t==='system'?'match device':t}. Change`);
+}
+document.getElementById('themeBtn').onclick=()=>{
+  let t='system';try{t=localStorage.getItem('enough.theme')||'system'}catch(e){}
+  const next=THEMES[(THEMES.indexOf(t)+1)%THEMES.length];
+  try{localStorage.setItem('enough.theme',next)}catch(e){}
+  applyTheme();
+};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);
+
+/* ---------- boot ---------- */
+window.addEventListener('hashchange',render);
+window.addEventListener('storage',e=>{if(e.key&&e.key.startsWith('enough.demo.')&&!dlg.open)render()});
+window.addEventListener('focus',()=>{if(!dlg.open)render()});
+applyTheme();render();
+</script>
+</body>
+</html>
