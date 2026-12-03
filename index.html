@@ -793,6 +793,7 @@ function failMsg(res){
    ============================================================ */
 document.addEventListener('click',e=>{
   const g=e.target.closest('[data-go]'); if(g){e.preventDefault();go(g.dataset.go);return}
+  const ln=e.target.closest('a[href^="#"]'); if(ln&&!e.metaKey&&!e.ctrlKey){e.preventDefault();go(ln.getAttribute('href'));return}
   const b=e.target.closest('[data-act]'); if(!b||b.disabled) return;
   const r=route(), slug=r.slug, act=b.dataset.act;
   if(act==='edit') return openEditor(slug);
