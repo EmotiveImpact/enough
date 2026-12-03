@@ -117,9 +117,9 @@ export function Header({ scrollY, lead, photo, still, darkAt = [10, 90], count }
         {still ? null : (
           <Animated.View
             pointerEvents="none"
-            style={{ position: 'absolute', left: 0, right: 0, top: 0, height: insets.top + 4 + CAP + 28, opacity: scrimOn }}
+            style={{ position: 'absolute', left: 0, right: 0, top: 0, height: insets.top + 4 + CAP + 36, opacity: scrimOn }}
           >
-            <LinearGradient colors={[c.cv, alpha(c.cv, 0.92), alpha(c.cv, 0)]} locations={[0, 0.5, 1]} style={{ flex: 1 }} />
+            <LinearGradient colors={[c.cv, c.cv, alpha(c.cv, 0)]} locations={[0, 0.74, 1]} style={{ flex: 1 }} />
           </Animated.View>
         )}
         <View style={[styles.cap, { backgroundColor: baseBg }, !c.dark && !still && styles.capLight]}>
