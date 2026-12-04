@@ -60,6 +60,20 @@ Bugs found while running the app in Expo Go from the dev server (`npx expo start
 - **Fix:** `planStatus` now returns `left`: people still needed, required jobs only. Cards and plan pages use it, and failed, short and called-off plans say so instead.
 - **Commit:** 3db9328
 
+## 8. Screenshots: `locator('[data-testid="tab-home"]')` timed out
+
+- **Error:** `STEP FAILED builder want locator.click: Timeout 30000ms exceeded. waiting for locator('[data-testid="tab-home"]')` in CI run 47390452236.
+- **Cause:** the bottom bar is hidden on plan pages (by design), so the script could not tap Home there.
+- **Fix:** the script taps the plan's own "Share it with neighbours" button, which goes Home and keeps the new plan in memory.
+- **Commit:** def41b1
+
+## 9. Wrong words on the plan page
+
+- **Error:** none logged. Screens said "You’re in as households.", "when one more join", and "Enough are in" for 6 of 8 after the starter chose go anyway.
+- **Cause:** the crew wording was reused for Join plans, and the header line did not know about "go anyway".
+- **Fix:** Join plans say "You’re in."; "one more joins"; after go anyway the header says "Going ahead with fewer".
+- **Commit:** def41b1
+
 ## Notes, not bugs
 
 - `expo start` rewrote `tsconfig.json`: it dropped `.expo/types` from `include`. The change was reverted and never committed.
