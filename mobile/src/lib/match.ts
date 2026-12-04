@@ -273,3 +273,149 @@ export function confirmPlace(agg: Agg, nowMs: number): Agg | null {
   });
   return a;
 }
+
+// ---------------------------------------------------------------------------
+// Plans: one model for both modes.
+//
+//   join: many people want the same thing. One slot kind ("Joiner") that
+//         needs N people. It happens when enough join.
+//   crew: one person has a goal that needs different people. One slot per
+//         role (Holder, Mover, ...). It happens when every role is filled.
+//
+// A plan is a sentence with slots, terms (a time window, a price or a swap)
+// and a deadline. `planStatus` says what is still missing and whether the
+// plan is happening. Join plans that have a provider offer keep the full
+// matcher above; `fromAgg` shows them through this same model.
+
+export type Mode = 'join' | 'crew';
+export type Role = 'Joiner' | 'Holder' | 'Mover' | 'Maker' | 'Connector' | 'Backer';
+export const CREW_ROLES: Role[] = ['Holder', 'Mover', 'Maker', 'Connector', 'Backer'];
+
+/** The shared steps, in order. Both modes walk the same path. */
+export type Stage = 'open' | 'happening' | 'confirmed' | 'handover' | 'done';
+export const STAGES: Stage[] = ['open', 'happening', 'confirmed', 'handover', 'done'];
+
+export type Span = { from: string; to: string };
+/** What the plan offers. join: what each person pays. crew: what the plan pays per role. */
+export type Pay = { priceMinor: number; swap: boolean };
+export type PlanSlot = { id: string; role: Role; need: number; filledBy: string[] };
+export type Plan = {
+  id: string;
+  mode: Mode;
+  title: string;
+  ownerId: string;
+  area: string;
+  span: Span;
+  pay: Pay;
+  deadline: string;
+  slots: PlanSlot[];
+  stage: Stage;
+};
+
+/**
+ * Someone's terms for taking a slot.
+ * `priceMinor` is the most they would pay (join) or the least they would take (crew).
+ * `swap`: they would take a swap instead of money (crew only).
+ */
+export type Ask = { personId: string; role: Role; span: Span; priceMinor: number; swap: boolean };
+
+export type PlanReason =
+  | { code: 'CLOSED' }
+  | { code: 'ROLE_NOT_IN_PLAN' }
+  | { code: 'ROLE_FULL' }
+  | { code: 'ALREADY_IN'; role: Role }
+  | { code: 'TIME_DOES_NOT_FIT' }
+  | { code: 'PRICE_TOO_HIGH'; need: number; max: number }
+  | { code: 'ASK_TOO_HIGH'; offer: number; ask: number }
+  | { code: 'OK' };
+
+export type PlanStatus = {
+  mode: Mode;
+  /** People in (join) or roles filled (crew). */
+  filled: number;
+  total: number;
+  missing: { role: Role; short: number }[];
+  happening: boolean;
+  closed: boolean;
+};
+
+const isFull = (s: PlanSlot) => s.filledBy.length >= s.need;
+
+export function planStatus(plan: Plan, nowMs: number): PlanStatus {
+  const missing = plan.slots.filter((s) => !isFull(s)).map((s) => ({ role: s.role, short: s.need - s.filledBy.length }));
+  const allIn = missing.length === 0 && plan.slots.length > 0;
+  const happening = allIn || plan.stage !== 'open';
+  const closed = !happening && nowMs >= Date.parse(plan.deadline);
+  const filled =
+    plan.mode === 'join'
+      ? plan.slots.reduce((n, s) => n + Math.min(s.filledBy.length, s.need), 0)
+      : plan.slots.filter(isFull).length;
+  const total = plan.mode === 'join' ? plan.slots.reduce((n, s) => n + s.need, 0) : plan.slots.length;
+  return { mode: plan.mode, filled, total, missing, happening, closed };
+}
+
+/** Where a person sits in a plan, if anywhere. */
+export const slotOf = (plan: Plan, personId: string) => plan.slots.find((s) => s.filledBy.includes(personId));
+
+/** Would these terms get the slot? Does not change the plan. */
+export function checkTake(plan: Plan, ask: Ask, nowMs: number): PlanReason {
+  const mine = slotOf(plan, ask.personId);
+  if (mine) return { code: 'ALREADY_IN', role: mine.role };
+  if (planStatus(plan, nowMs).closed || plan.stage !== 'open') return { code: 'CLOSED' };
+  const slots = plan.slots.filter((s) => s.role === ask.role);
+  if (!slots.length) return { code: 'ROLE_NOT_IN_PLAN' };
+  if (slots.every(isFull)) return { code: 'ROLE_FULL' };
+  const covers = Date.parse(ask.span.from) <= Date.parse(plan.span.from) && Date.parse(ask.span.to) >= Date.parse(plan.span.to);
+  if (!covers) return { code: 'TIME_DOES_NOT_FIT' };
+  if (plan.mode === 'join') {
+    if (ask.priceMinor < plan.pay.priceMinor) return { code: 'PRICE_TOO_HIGH', need: plan.pay.priceMinor, max: ask.priceMinor };
+  } else if (ask.priceMinor > plan.pay.priceMinor && !(ask.swap && plan.pay.swap)) {
+    return { code: 'ASK_TOO_HIGH', offer: plan.pay.priceMinor, ask: ask.priceMinor };
+  }
+  return { code: 'OK' };
+}
+
+/** Take a slot. When the last one fills, the plan is happening. */
+export function takeSlot(plan: Plan, ask: Ask, nowMs: number): { plan: Plan; reason: PlanReason } {
+  const reason = checkTake(plan, ask, nowMs);
+  if (reason.code !== 'OK') return { plan, reason };
+  const next = clone(plan);
+  next.slots.find((s) => s.role === ask.role && !isFull(s))!.filledBy.push(ask.personId);
+  if (planStatus({ ...next, stage: 'open' }, nowMs).missing.length === 0) next.stage = 'happening';
+  return { plan: next, reason };
+}
+
+/** Leave your slot. Only while the plan is still open. */
+export function leaveSlot(plan: Plan, personId: string): Plan {
+  if (plan.stage !== 'open') return plan;
+  const next = clone(plan);
+  next.slots.forEach((s) => (s.filledBy = s.filledBy.filter((p) => p !== personId)));
+  return next;
+}
+
+/** Move to the next shared step. Returns null if `to` is not the next one. */
+export function advance(plan: Plan, to: Stage): Plan | null {
+  if (STAGES.indexOf(to) !== STAGES.indexOf(plan.stage) + 1) return null;
+  if (plan.stage === 'open') return null; // only filling the slots makes a plan happen
+  return { ...clone(plan), stage: to };
+}
+
+/** A Join plan with a provider offer, seen through the shared plan model. */
+export function fromAgg(agg: Agg, nowMs: number): Plan {
+  const m = match(agg, nowMs);
+  const starts = agg.windows.map((w) => Date.parse(w.startsAt));
+  const ends = agg.windows.map((w) => Date.parse(w.endsAt));
+  const iso = (n: number) => new Date(n).toISOString();
+  return {
+    id: agg.proposal.slug,
+    mode: 'join',
+    title: agg.proposal.title,
+    ownerId: 'provider',
+    area: agg.proposal.area,
+    span: { from: iso(Math.min(...starts)), to: iso(Math.max(...ends)) },
+    pay: { priceMinor: agg.offer?.priceMinor ?? 0, swap: false },
+    deadline: agg.offer?.closesAt ?? iso(nowMs),
+    slots: [{ id: 'join', role: 'Joiner', need: m.minimum, filledBy: [...m.alloc.keys()] }],
+    stage: myReservation(agg) ? 'confirmed' : m.ready ? 'happening' : 'open',
+  };
+}
