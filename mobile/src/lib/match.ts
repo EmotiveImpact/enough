@@ -275,49 +275,113 @@ export function confirmPlace(agg: Agg, nowMs: number): Agg | null {
 }
 
 // ---------------------------------------------------------------------------
-// Plans: one model for both modes.
+// Open plans: one model for every kind of plan (docs/system.md).
 //
-//   join: many people want the same thing. One slot kind ("Joiner") that
-//         needs N people. It happens when enough join.
-//   crew: one person has a goal that needs different people. One slot per
-//         role (Holder, Mover, ...). It happens when every role is filled.
+// A plan is a sentence built from the same parts: what (free text), who's
+// needed (slot groups), how many (min and max per group), terms (time, price,
+// distance), a deadline and what's given (an exchange per slot group).
 //
-// A plan is a sentence with slots, terms (a time window, a price or a swap)
-// and a deadline. `planStatus` says what is still missing and whether the
-// plan is happening. Join plans that have a provider offer keep the full
-// matcher above; `fromAgg` shows them through this same model.
+//   join: many of the same. One slot group ("People") with a min and a max.
+//   crew: different jobs. One slot group per job, each with its own need.
+//
+// The first word only picks the shape: I want -> join, I need -> crew,
+// I've got -> an offer (join shape, max = how many you can take).
+// Join plans that have a provider offer keep the seating matcher above;
+// `fromAgg` shows them through this same model.
 
 export type Mode = 'join' | 'crew';
-export type Role = 'Joiner' | 'Holder' | 'Mover' | 'Maker' | 'Connector' | 'Backer';
+export type Verb = 'want' | 'need' | 'got';
+/** An optional kind for a slot group. It picks an icon and helps matching. The label is free text. */
+export type Role = 'Joiner' | 'Holder' | 'Mover' | 'Maker' | 'Connector' | 'Backer' | 'Helper';
 export const CREW_ROLES: Role[] = ['Holder', 'Mover', 'Maker', 'Connector', 'Backer'];
 
-/** The shared steps, in order. Both modes walk the same path. */
+/** The forward path every plan walks once it fills. */
 export type Stage = 'open' | 'happening' | 'confirmed' | 'handover' | 'done';
 export const STAGES: Stage[] = ['open', 'happening', 'confirmed', 'handover', 'done'];
+/** Where a plan can stop instead. */
+export type End = 'failed' | 'cancelled';
+/** What a screen shows. `filling` = someone is in, under the minimum. `short` = the deadline passed under the minimum and the starter can still go anyway. */
+export type Life = 'open' | 'filling' | 'happening' | 'confirmed' | 'handover' | 'done' | 'short' | 'failed' | 'cancelled';
+
+/**
+ * What moves, per slot group.
+ * pay_in: each person pays (`amountMinor`). `upto` means it is a top price, not a charge.
+ * pay_out: the starter pays each person. split: `totalMinor` shared by everyone in.
+ * swap: goods or help both ways. free: nothing moves. mix: money or a swap.
+ * shortcut: no credits type, because credits are off (rules.ts); add it when they go on.
+ */
+export type Exchange = {
+  type: 'pay_in' | 'pay_out' | 'split' | 'swap' | 'free' | 'mix';
+  amountMinor: number;
+  upto?: boolean;
+  totalMinor?: number;
+  swapText?: string;
+};
+
+/** Per-plan rules. The defaults come from src/lib/rules.ts. */
+export type PlanRules = {
+  /** Under the minimum at the deadline: the starter may go anyway. Else it fails and nobody pays. */
+  goAnyway: boolean;
+  /** Hours the starter has to go anyway before it fails. */
+  goAnywayHours: number;
+  /** 0 = off. Taken from the hold if someone confirms and does not come. */
+  noShowFeeMinor: number;
+  /** Weekly plans pay per session. */
+  perSession: boolean;
+};
+const DEFAULT_RULES: PlanRules = { goAnyway: true, goAnywayHours: 24, noShowFeeMinor: 0, perSession: true };
 
 export type Span = { from: string; to: string };
-/** What the plan offers. join: what each person pays. crew: what the plan pays per role. */
+/** Old single price for the whole plan. Kept for plans without an exchange per slot. */
 export type Pay = { priceMinor: number; swap: boolean };
-export type PlanSlot = { id: string; role: Role; need: number; filledBy: string[] };
+export type PlanSlot = {
+  id: string;
+  role: Role;
+  /** Free text: "People", "Someone with a ladder". Falls back to the role. */
+  label?: string;
+  /** The minimum: the plan needs this many. */
+  need: number;
+  /** No room after this. Defaults to `need`. */
+  max?: number;
+  /** false: the plan can go ahead without it. */
+  required?: boolean;
+  exchange?: Exchange;
+  filledBy: string[];
+  waitlist?: string[];
+};
+export type PlanEvent = { at: string; kind: string; by?: string; to?: Stage | End };
 export type Plan = {
   id: string;
   mode: Mode;
+  verb?: Verb;
   title: string;
+  /** Free text, as the starter typed it. */
+  what?: string;
   ownerId: string;
+  starter?: 'person' | 'business';
   area: string;
+  place?: string;
+  online?: boolean;
+  /** Miles from you. Used by the distance term. */
+  milesAway?: number;
+  gate?: 'anyone' | 'id' | 'invite';
   span: Span;
+  weekly?: boolean;
   pay: Pay;
   deadline: string;
   slots: PlanSlot[];
-  stage: Stage;
+  stage: Stage | End;
+  rules?: PlanRules;
+  extended?: number;
+  events?: PlanEvent[];
 };
 
 /**
  * Someone's terms for taking a slot.
- * `priceMinor` is the most they would pay (join) or the least they would take (crew).
- * `swap`: they would take a swap instead of money (crew only).
+ * `priceMinor` is the most they would pay (pay_in, split) or the least they would take (pay_out).
+ * `swap`: they would take a swap instead of money. `miles`: how far they will go.
  */
-export type Ask = { personId: string; role: Role; span: Span; priceMinor: number; swap: boolean };
+export type Ask = { personId: string; role: Role; span: Span; priceMinor: number; swap: boolean; miles?: number; idChecked?: boolean };
 
 export type PlanReason =
   | { code: 'CLOSED' }
@@ -327,77 +391,302 @@ export type PlanReason =
   | { code: 'TIME_DOES_NOT_FIT' }
   | { code: 'PRICE_TOO_HIGH'; need: number; max: number }
   | { code: 'ASK_TOO_HIGH'; offer: number; ask: number }
+  | { code: 'TOO_FAR'; away: number; max: number }
+  | { code: 'NEEDS_ID' }
   | { code: 'OK' };
 
 export type PlanStatus = {
   mode: Mode;
-  /** People in (join) or roles filled (crew). */
+  life: Life;
+  /** People in (join) or jobs filled (crew). */
   filled: number;
   total: number;
-  missing: { role: Role; short: number }[];
+  /** Required groups still under their minimum. */
+  missing: { role: Role; label: string; short: number }[];
   happening: boolean;
+  /** Nobody new can take a slot: failed, cancelled, short, or the deadline passed. */
   closed: boolean;
+  /** When `short`: the time the plan fails unless the starter goes anyway. */
+  failsAt?: string;
 };
 
-const isFull = (s: PlanSlot) => s.filledBy.length >= s.need;
+const isEnd = (s: Plan['stage']): s is End => s === 'failed' || s === 'cancelled';
+const cap = (s: PlanSlot) => Math.max(s.max ?? s.need, s.need);
+const isMet = (s: PlanSlot) => s.filledBy.length >= s.need;
+const hasRoom = (s: PlanSlot) => s.filledBy.length < cap(s);
+const required = (s: PlanSlot) => s.required !== false;
+export const labelOf = (s: PlanSlot) => s.label ?? s.role;
+export const rulesOf = (p: Plan): PlanRules => ({ ...DEFAULT_RULES, ...p.rules });
+const log = (p: Plan, nowMs: number, kind: string, by?: string, to?: Stage | End) => {
+  p.events = [...(p.events ?? []), { at: new Date(nowMs).toISOString(), kind, by, ...(to ? { to } : {}) }];
+};
+
+/** What a slot group gives. Plans made before exchanges read their old single price. */
+export function exchangeOf(plan: Plan, slot: PlanSlot): Exchange {
+  if (slot.exchange) return slot.exchange;
+  if (plan.mode === 'join') return { type: 'pay_in', amountMinor: plan.pay.priceMinor };
+  return { type: plan.pay.swap ? 'mix' : 'pay_out', amountMinor: plan.pay.priceMinor };
+}
+
+/** What one person pays in a split, once `count` people are in. */
+export const shareAt = (totalMinor: number, count: number) => Math.ceil(totalMinor / Math.max(1, count));
 
 export function planStatus(plan: Plan, nowMs: number): PlanStatus {
-  const missing = plan.slots.filter((s) => !isFull(s)).map((s) => ({ role: s.role, short: s.need - s.filledBy.length }));
-  const allIn = missing.length === 0 && plan.slots.length > 0;
-  const happening = allIn || plan.stage !== 'open';
-  const closed = !happening && nowMs >= Date.parse(plan.deadline);
+  const req = plan.slots.filter(required);
+  const missing = req.filter((s) => !isMet(s)).map((s) => ({ role: s.role, label: labelOf(s), short: s.need - s.filledBy.length }));
+  const allIn = missing.length === 0 && req.length > 0;
   const filled =
     plan.mode === 'join'
       ? plan.slots.reduce((n, s) => n + Math.min(s.filledBy.length, s.need), 0)
-      : plan.slots.filter(isFull).length;
+      : plan.slots.filter(isMet).length;
   const total = plan.mode === 'join' ? plan.slots.reduce((n, s) => n + s.need, 0) : plan.slots.length;
-  return { mode: plan.mode, filled, total, missing, happening, closed };
+  const anyone = plan.slots.some((s) => s.filledBy.some((p) => p !== plan.ownerId));
+  const late = nowMs >= Date.parse(plan.deadline);
+  const r = rulesOf(plan);
+  const failsAt = new Date(Date.parse(plan.deadline) + r.goAnywayHours * 3600e3).toISOString();
+
+  let life: Life;
+  if (isEnd(plan.stage)) life = plan.stage;
+  else if (plan.stage !== 'open') life = plan.stage;
+  else if (allIn) life = 'happening';
+  else if (!late) life = anyone ? 'filling' : 'open';
+  else if (r.goAnyway && anyone && nowMs < Date.parse(failsAt)) life = 'short';
+  else life = 'failed';
+
+  const happening = life === 'happening' || life === 'confirmed' || life === 'handover' || life === 'done';
+  const closed = life === 'failed' || life === 'cancelled' || life === 'short';
+  return { mode: plan.mode, life, filled, total, missing, happening, closed, ...(life === 'short' ? { failsAt } : {}) };
 }
 
 /** Where a person sits in a plan, if anywhere. */
 export const slotOf = (plan: Plan, personId: string) => plan.slots.find((s) => s.filledBy.includes(personId));
+export const waitingIn = (plan: Plan, personId: string) => plan.slots.find((s) => s.waitlist?.includes(personId));
 
 /** Would these terms get the slot? Does not change the plan. */
 export function checkTake(plan: Plan, ask: Ask, nowMs: number): PlanReason {
   const mine = slotOf(plan, ask.personId);
   if (mine) return { code: 'ALREADY_IN', role: mine.role };
-  if (planStatus(plan, nowMs).closed || plan.stage !== 'open') return { code: 'CLOSED' };
+  const st = planStatus(plan, nowMs);
+  // late joiners can still come in while it is happening, up to the max
+  if (st.closed || !(st.life === 'open' || st.life === 'filling' || st.life === 'happening')) return { code: 'CLOSED' };
   const slots = plan.slots.filter((s) => s.role === ask.role);
   if (!slots.length) return { code: 'ROLE_NOT_IN_PLAN' };
-  if (slots.every(isFull)) return { code: 'ROLE_FULL' };
+  const slot = slots.find(hasRoom);
+  if (!slot) return { code: 'ROLE_FULL' };
+  if (plan.gate === 'id' && !ask.idChecked) return { code: 'NEEDS_ID' };
   const covers = Date.parse(ask.span.from) <= Date.parse(plan.span.from) && Date.parse(ask.span.to) >= Date.parse(plan.span.to);
   if (!covers) return { code: 'TIME_DOES_NOT_FIT' };
-  if (plan.mode === 'join') {
-    if (ask.priceMinor < plan.pay.priceMinor) return { code: 'PRICE_TOO_HIGH', need: plan.pay.priceMinor, max: ask.priceMinor };
-  } else if (ask.priceMinor > plan.pay.priceMinor && !(ask.swap && plan.pay.swap)) {
-    return { code: 'ASK_TOO_HIGH', offer: plan.pay.priceMinor, ask: ask.priceMinor };
+  if (ask.miles != null && plan.milesAway != null && plan.milesAway > ask.miles) return { code: 'TOO_FAR', away: plan.milesAway, max: ask.miles };
+  const ex = exchangeOf(plan, slot);
+  switch (ex.type) {
+    case 'pay_in':
+      if (ask.priceMinor < ex.amountMinor) return { code: 'PRICE_TOO_HIGH', need: ex.amountMinor, max: ask.priceMinor };
+      break;
+    case 'split': {
+      // the price at the count it would reach with you in
+      const share = shareAt(ex.totalMinor ?? 0, slot.filledBy.length + 1);
+      if (ask.priceMinor < share) return { code: 'PRICE_TOO_HIGH', need: share, max: ask.priceMinor };
+      break;
+    }
+    case 'pay_out':
+    case 'mix':
+      if (ask.priceMinor > ex.amountMinor && !(ask.swap && ex.type === 'mix')) return { code: 'ASK_TOO_HIGH', offer: ex.amountMinor, ask: ask.priceMinor };
+      break;
+    case 'swap':
+    case 'free':
+      break;
   }
   return { code: 'OK' };
 }
 
-/** Take a slot. When the last one fills, the plan is happening. */
+/** Take a slot. When the last required group meets its minimum, the plan is happening. */
 export function takeSlot(plan: Plan, ask: Ask, nowMs: number): { plan: Plan; reason: PlanReason } {
   const reason = checkTake(plan, ask, nowMs);
   if (reason.code !== 'OK') return { plan, reason };
   const next = clone(plan);
-  next.slots.find((s) => s.role === ask.role && !isFull(s))!.filledBy.push(ask.personId);
-  if (planStatus({ ...next, stage: 'open' }, nowMs).missing.length === 0) next.stage = 'happening';
+  next.slots.find((s) => s.role === ask.role && hasRoom(s))!.filledBy.push(ask.personId);
+  log(next, nowMs, 'join', ask.personId);
+  if (next.stage === 'open' && planStatus(next, nowMs).life === 'happening') {
+    next.stage = 'happening';
+    log(next, nowMs, 'threshold met', undefined, 'happening');
+  }
   return { plan: next, reason };
 }
 
-/** Leave your slot. Only while the plan is still open. */
-export function leaveSlot(plan: Plan, personId: string): Plan {
-  if (plan.stage !== 'open') return plan;
+/** No room left: wait in line. You get the next place that opens, first come first served. */
+export function joinWaitlist(plan: Plan, personId: string, role: Role, nowMs: number): Plan | null {
+  if (slotOf(plan, personId) || waitingIn(plan, personId) || planStatus(plan, nowMs).closed) return null;
+  const slot = plan.slots.find((s) => s.role === role && !hasRoom(s));
+  if (!slot) return null;
   const next = clone(plan);
-  next.slots.forEach((s) => (s.filledBy = s.filledBy.filter((p) => p !== personId)));
+  const s = next.slots.find((x) => x.id === slot.id)!;
+  s.waitlist = [...(s.waitlist ?? []), personId];
+  log(next, nowMs, 'waitlist', personId);
+  return next;
+}
+
+/**
+ * Leave, or drop out. Free while filling. After it is happening, the first
+ * person on the waitlist takes the place. If that leaves it under the
+ * minimum, it goes back to filling until the deadline.
+ * shortcut: the waitlisted person moves in at once; the 2-hour "say yes" window needs a server clock.
+ */
+export function leaveSlot(plan: Plan, personId: string, nowMs = 0): Plan {
+  const next = clone(plan);
+  const waiting = next.slots.find((s) => s.waitlist?.includes(personId));
+  if (waiting) {
+    waiting.waitlist = waiting.waitlist!.filter((p) => p !== personId);
+    return next;
+  }
+  if (!(plan.stage === 'open' || plan.stage === 'happening' || plan.stage === 'confirmed')) return plan;
+  const slot = next.slots.find((s) => s.filledBy.includes(personId));
+  if (!slot) return plan;
+  slot.filledBy = slot.filledBy.filter((p) => p !== personId);
+  log(next, nowMs, plan.stage === 'open' ? 'leave' : 'drop out', personId);
+  const first = slot.waitlist?.[0];
+  if (first) {
+    slot.waitlist = slot.waitlist!.slice(1);
+    slot.filledBy.push(first);
+    log(next, nowMs, 'from waitlist', first);
+  }
+  if (next.stage !== 'open' && next.slots.some((s) => required(s) && !isMet(s))) {
+    next.stage = 'open';
+    log(next, nowMs, 'under the minimum', undefined, 'open');
+  }
+  return next;
+}
+
+/** The starter goes ahead with fewer people. Only while `short`. */
+export function goAnyway(plan: Plan, personId: string, nowMs: number): Plan | null {
+  if (personId !== plan.ownerId || planStatus(plan, nowMs).life !== 'short') return null;
+  const next = clone(plan);
+  next.stage = 'happening';
+  log(next, nowMs, 'go anyway', personId, 'happening');
+  return next;
+}
+
+/** The starter lets it fail: nobody pays. Holds are dropped. */
+export function letFail(plan: Plan, personId: string, nowMs: number): Plan | null {
+  const life = planStatus(plan, nowMs).life;
+  if (personId !== plan.ownerId || !(life === 'short' || life === 'failed')) return null;
+  const next = clone(plan);
+  next.stage = 'failed';
+  log(next, nowMs, 'failed', personId, 'failed');
+  return next;
+}
+
+/** The starter calls it off before the handover. Everyone is told; holds are released. */
+export function cancelPlan(plan: Plan, personId: string, nowMs: number): Plan | null {
+  if (personId !== plan.ownerId || isEnd(plan.stage) || plan.stage === 'handover' || plan.stage === 'done') return null;
+  const next = clone(plan);
+  next.stage = 'cancelled';
+  log(next, nowMs, 'cancelled', personId, 'cancelled');
+  return next;
+}
+
+export const MAX_EXTENDS = 2;
+export const MAX_EXTEND_DAYS = 7;
+
+/** Move the deadline later: at most twice, up to 7 days each. Works while filling or short. */
+export function extendDeadline(plan: Plan, personId: string, days: number, nowMs: number): Plan | null {
+  const life = planStatus(plan, nowMs).life;
+  if (personId !== plan.ownerId || !(life === 'open' || life === 'filling' || life === 'short')) return null;
+  if ((plan.extended ?? 0) >= MAX_EXTENDS || days < 1 || days > MAX_EXTEND_DAYS) return null;
+  const next = clone(plan);
+  next.deadline = new Date(Math.max(Date.parse(plan.deadline), nowMs) + days * 864e5).toISOString();
+  next.extended = (plan.extended ?? 0) + 1;
+  log(next, nowMs, `extended ${days} days`, personId);
   return next;
 }
 
 /** Move to the next shared step. Returns null if `to` is not the next one. */
 export function advance(plan: Plan, to: Stage): Plan | null {
+  if (isEnd(plan.stage)) return null;
   if (STAGES.indexOf(to) !== STAGES.indexOf(plan.stage) + 1) return null;
   if (plan.stage === 'open') return null; // only filling the slots makes a plan happen
   return { ...clone(plan), stage: to };
+}
+
+// ---------- the start anything builder ----------
+
+/** Everything the builder asks. Every part is free; the verb only sets defaults. */
+export type Draft = {
+  verb: Verb;
+  what: string;
+  starter: 'person' | 'business';
+  /** want / got: how many people (got: how many you can take). need with no jobs: how many helpers. */
+  min: number;
+  max: number;
+  /** need: different jobs, free text. Empty = everyone does the same thing. */
+  jobs: string[];
+  span: Span;
+  weekly: boolean;
+  place: string;
+  online: boolean;
+  exchange: Exchange;
+  deadline: string;
+  gate: 'anyone' | 'id' | 'invite';
+  rules: PlanRules;
+  /** want: you count as the first one in. */
+  youIn: boolean;
+};
+
+/** A guess at a kind from free text, for the icon. Blank is fine: it falls back to Helper. */
+export function kindFor(label: string): Role {
+  const t = label.toLowerCase();
+  if (/space|garage|shed|store|storage|room|keep/.test(t)) return 'Holder';
+  if (/van|car|drive|driver|lift|move|carry|deliver/.test(t)) return 'Mover';
+  if (/fix|make|cook|paint|build|sew|repair|bake/.test(t)) return 'Maker';
+  if (/money|cash|fund|back/.test(t)) return 'Backer';
+  return 'Helper';
+}
+
+const cleanWhat = (s: string) => s.trim().replace(/\s+/g, ' ').replace(/[.!]+$/, '');
+export const titleOf = (what: string) => {
+  const t = cleanWhat(what);
+  return t ? t[0].toUpperCase() + t.slice(1) : 'Something new';
+};
+
+/** Is the draft good enough to publish? Returns the first problem, in plain words. */
+export function checkDraft(d: Draft, nowMs: number): string | null {
+  if (!cleanWhat(d.what)) return 'Say what it is.';
+  if (!Number.isInteger(d.min) || d.min < 1) return 'At least one person is needed.';
+  if (d.max < d.min) return 'The most can’t be under the least.';
+  if (Date.parse(d.span.to) < Date.parse(d.span.from)) return 'It ends before it starts.';
+  if (Date.parse(d.deadline) <= nowMs) return 'The deadline has to be in the future.';
+  if (d.exchange.amountMinor < 0 || (d.exchange.totalMinor ?? 0) < 0) return 'Money can’t be under £0.';
+  if (d.verb === 'need' && d.jobs.some((j) => !cleanWhat(j))) return 'Give every job a name.';
+  return null;
+}
+
+/** Turn builder answers into a plan. Pure: the caller picks the id and the clock. */
+export function buildPlan(id: string, d: Draft, ownerId: string, area: string, nowMs: number): Plan {
+  const what = cleanWhat(d.what);
+  const ex = clone(d.exchange);
+  const swap = ex.type === 'swap' || ex.type === 'mix';
+  const jobs = d.jobs.map(cleanWhat).filter(Boolean);
+  let mode: Mode = 'join';
+  let slots: PlanSlot[];
+  if (d.verb === 'need' && jobs.length) {
+    mode = 'crew';
+    slots = [
+      ...jobs.map((label, i) => ({ id: `j${i}`, role: kindFor(label), label: titleOf(label), need: 1, exchange: ex, filledBy: [] as string[] })),
+      { id: 'me', role: 'Connector' as Role, label: 'Organiser', need: 1, filledBy: [ownerId] },
+    ];
+  } else {
+    const label = d.verb === 'got' ? 'People who need it' : d.verb === 'need' ? 'Helpers' : 'People';
+    const role: Role = d.verb === 'need' ? 'Helper' : 'Joiner';
+    slots = [{ id: 'join', role, label, need: d.min, max: Math.max(d.max, d.min), exchange: ex, filledBy: d.verb === 'want' && d.youIn ? [ownerId] : [] }];
+  }
+  const plan: Plan = {
+    id, mode, verb: d.verb, title: titleOf(what), what, ownerId, starter: d.starter, area,
+    place: d.online ? 'Online' : d.place.trim() || area, online: d.online, milesAway: 0, gate: d.gate,
+    span: clone(d.span), weekly: d.weekly,
+    pay: { priceMinor: ex.type === 'split' ? shareAt(ex.totalMinor ?? 0, Math.max(d.min, 1)) : ex.amountMinor, swap },
+    deadline: d.deadline, slots, stage: 'open', rules: clone(d.rules), extended: 0, events: [],
+  };
+  log(plan, nowMs, 'published', ownerId, 'open');
+  return plan;
 }
 
 /** A Join plan with a provider offer, seen through the shared plan model. */

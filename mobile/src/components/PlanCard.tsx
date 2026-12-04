@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { faces, photos } from '@/assets';
 import { fmtTime, fmtWeekday, money, word } from '@/lib/demo';
-import { ROLE, metaFor, person, rolesFor, spanWords } from '@/lib/crews';
+import { ROLE, metaFor, person, rolesFor, spanWords, lifeWords, priceWords } from '@/lib/crews';
 import { YOU, planStatus, type Plan, type Role } from '@/lib/match';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/theme';
@@ -146,8 +146,10 @@ export function StoreCard({ plan }: { plan: Plan }) {
   const owner = person(plan.ownerId);
   const youIn = plan.slots.some((s) => s.filledBy.includes(YOU));
   const missing = st.missing.map((m) => m.role);
-  const fitsYou = !youIn && missing.some((r) => fits.has(r));
-  const tag = st.happening ? 'It’s happening' : youIn ? 'You’re in' : `Needs a ${fitsYou ? missing.find((r) => fits.has(r)) : missing[0]}`;
+  const fitsYou = !youIn && !st.closed && missing.some((r) => fits.has(r));
+  const life = lifeWords(plan, now);
+  const need = st.missing.find((m) => fitsYou && fits.has(m.role)) ?? st.missing[0];
+  const tag = st.happening || st.closed ? life.tag : youIn ? 'You’re in' : need ? (need.label === need.role ? `Needs a ${need.role}` : `Needs ${need.label.toLowerCase()}`) : life.tag;
   const go = () => router.push({ pathname: '/crew/[id]', params: { id: plan.id } });
   const closes = `Closes ${fmtWeekday(plan.deadline).slice(0, 3)} ${fmtTime(plan.deadline)}`;
   if (plan.mode === 'join') {
@@ -159,13 +161,13 @@ export function StoreCard({ plan }: { plan: Plan }) {
         title={plan.title}
         line1={plan.ownerId === YOU ? 'Started by you' : owner.full}
         line2={`${spanWords(plan)} · ${plan.area}`}
-        price={money(plan.pay.priceMinor)}
+        price={priceWords(plan)}
         row={{ kind: 'faces', ks: [], you: ids.includes(YOU), more: ids.filter((x) => x !== YOU).length || undefined }}
         filled={st.filled}
         total={st.total}
         ok={st.happening}
-        tag={st.happening ? 'Enough match' : `Needs ${word(st.total - st.filled)} more`}
-        foot={ids.includes(YOU) ? 'You’re in' : 'Join plan'}
+        tag={st.happening || st.closed ? life.tag : `Needs ${word(st.total - st.filled)} more`}
+        foot={plan.ownerId === YOU && st.life === 'short' ? 'Your call: go anyway?' : ids.includes(YOU) ? 'You’re in' : plan.verb === 'got' ? 'Offer' : plan.weekly ? 'Every week' : 'Join plan'}
         mode="join"
         closes={closes}
         onPress={go}
@@ -181,15 +183,15 @@ export function StoreCard({ plan }: { plan: Plan }) {
       testID={`card-${plan.id}`}
       thumb={meta.thumb}
       title={plan.title}
-      line1={`${owner.name === 'You' ? 'You' : owner.full} · Connector`}
-      line2={spanWords(plan)}
-      price={money(plan.pay.priceMinor)}
+      line1={`${owner.name === 'You' ? 'You' : owner.full} · started it`}
+      line2={`${spanWords(plan)}${plan.place ? ` · ${plan.place}` : ''}`}
+      price={priceWords(plan)}
       row={{ kind: 'roles', seats }}
       filled={st.filled}
       total={st.total}
       ok={st.happening || youIn}
       tag={tag}
-      foot={fitsYou ? `Fits you · ${missing.find((r) => fits.has(r))}` : plan.pay.swap ? 'Cash or a swap' : 'Cash'}
+      foot={fitsYou && need ? `Fits you · ${need.label}` : priceWords(plan)}
       accent={fitsYou}
       mode="crew"
       closes={closes}

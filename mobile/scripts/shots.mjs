@@ -78,20 +78,70 @@ for (const scheme of ['light', 'dark']) {
     await scroll(page, 'home-scroll', 1120);
     await shot('02b-home-crews');
   });
-  await step('composer', async () => {
+  await step('builder want', async () => {
+    const tid = (id) => page.locator(`[data-testid="${id}"]`);
+    const next = () => page.getByText('Next', { exact: true }).click();
     await page.goto(BASE + '/start?verb=want', { waitUntil: 'networkidle' });
-    await shot('11-start-want');
-    // the first word of the sentence switches the mode: want -> need -> got -> want
-    const pill = page.locator('[data-testid="verb-pill"]');
-    await pill.click();
-    await page.getByText('a backer', { exact: true }).click();
-    await shot('12-start-need');
-    await pill.click();
-    await shot('13-start-got');
-    await pill.click();
-    await pill.click();
-    await page.getByText('Find my crew', { exact: true }).click();
-    await shot('14-new-crew');
+    await shot('11-start-what');
+    await tid('what-input').fill('a choir for Christmas Eve');
+    await shot('12-start-what-typed');
+    await next(); // as you or a business
+    await shot('13-start-as');
+    await next(); // how many
+    await shot('14-start-count');
+    await next(); // when
+    await shot('14b-start-when');
+    await next(); // where
+    await shot('14c-start-where');
+    await tid('give-free').click();
+    await shot('14d-start-give');
+    await next(); // free: no price question
+    await shot('14e-start-deadline');
+    await next(); // who
+    await shot('14f-start-who');
+    await next(); // check
+    await shot('14g-start-check');
+    await page.getByText('Publish', { exact: true }).click();
+    await shot('14h-new-plan');
+    await tid('tab-home').click();
+    await scroll(page, 'home-scroll', 1300);
+    await shot('14i-home-new-plan');
+  });
+  await step('builder need', async () => {
+    const tid = (id) => page.locator(`[data-testid="${id}"]`);
+    const next = () => page.getByText('Next', { exact: true }).click();
+    await page.goto(BASE + '/start?verb=need', { waitUntil: 'networkidle' });
+    await tid('what-input').fill('move a sofa to my new flat');
+    await next();
+    await next(); // jobs
+    await page.getByText('a strong pair of arms', { exact: true }).click();
+    await shot('14j-start-jobs');
+    for (let i = 0; i < 7; i++) await next();
+    await shot('14k-start-need-check');
+    await page.getByText('Publish', { exact: true }).click();
+    await shot('14l-new-crew');
+  });
+  await step('plan states', async () => {
+    await page.goto(BASE + '/crew/yoga-you', { waitUntil: 'networkidle' });
+    await scroll(page, 'crew-scroll', 420);
+    await shot('40-short-your-call');
+    await page.getByText('Go anyway with 6', { exact: true }).click();
+    await shot('41-go-anyway');
+    await page.goto(BASE + '/crew/bike-morning', { waitUntil: 'networkidle' });
+    await scroll(page, 'crew-scroll', 420);
+    await shot('42-failed');
+    await page.goto(BASE + '/crew/skip-railton', { waitUntil: 'networkidle' });
+    await shot('43-split-filling');
+    await page.getByText('I’m in', { exact: true }).click();
+    await scroll(page, 'crew-scroll', 420);
+    await shot('44-split-in');
+    await page.goto(BASE + '/crew/litter-pick', { waitUntil: 'networkidle' });
+    await shot('45-free-crew');
+    await page.goto(BASE + '/', { waitUntil: 'networkidle' });
+    await scroll(page, 'home-scroll', 1300);
+    await shot('46-home-states');
+    await scroll(page, 'home-scroll', 2100);
+    await shot('47-home-states-crews');
   });
   await step('what have you got', async () => {
     await page.goto(BASE + '/got', { waitUntil: 'networkidle' });

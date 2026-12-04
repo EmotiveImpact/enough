@@ -30,7 +30,7 @@ test('a crew counts roles, not people', () => {
   const s = planStatus(toyDrive(), NOW);
   assert.equal(s.filled, 2);
   assert.equal(s.total, 3);
-  assert.deepEqual(s.missing, [{ role: 'Holder', short: 1 }]);
+  assert.deepEqual(s.missing, [{ role: 'Holder', label: 'Holder', short: 1 }]);
   assert.equal(s.happening, false);
 });
 
