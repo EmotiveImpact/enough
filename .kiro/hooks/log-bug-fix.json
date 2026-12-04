@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Log bug fixes",
+      "description": "When the agent finishes a turn, make sure any bug it fixed is written up in mobile/bugsandfixes.md.",
+      "trigger": "Stop",
+      "action": {
+        "type": "agent",
+        "prompt": "If this turn fixed a bug in the app, add a numbered entry to mobile/bugsandfixes.md in the same shape as the others: a heading, then Error (the exact message, or what the screenshot showed), Cause, Fix, and Commit (the sha, or 'none' if the fix was outside the code). Read the error log first, never guess the error text. If no bug was fixed, do nothing."
+      }
+    }
+  ]
+}

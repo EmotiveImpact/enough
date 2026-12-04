@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Typecheck and test the app on save",
+      "description": "After the agent saves a TypeScript file in mobile/src, run the typecheck and the matcher and plan tests.",
+      "trigger": "PostFileSave",
+      "matcher": "mobile/src/.*\\.(ts|tsx)$",
+      "action": {
+        "type": "command",
+        "command": "cd mobile && npx tsc --noEmit && npm test"
+      },
+      "timeout": 180
+    }
+  ]
+}

@@ -38,6 +38,10 @@ npx tsc --noEmit      # typecheck
 
 Cloud builds use EAS: `npx eas-cli@latest build --profile preview` (needs an Expo account). Every push to `mobile/` also runs `.github/workflows/mobile.yml`, which installs, tests, bundles for iOS and web, and saves screenshots of each screen.
 
+## Built with Kiro
+
+[`.kiro/`](.kiro) holds the steering (product, tech, structure, design rules), the open-plans spec (requirements, design, tasks) and the hooks used to build the app with Kiro.
+
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
