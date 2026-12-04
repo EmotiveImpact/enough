@@ -89,7 +89,7 @@ function CrewBody({ crew }: { crew: CrewView }) {
       : st.life === 'short'
         ? `Short by ${word(st.left)} at the deadline`
         : st.happening
-    ? isJoin ? 'Enough are in' : 'Every job is taken'
+    ? plan.events?.some((e) => e.kind === 'go anyway') ? 'Going ahead with fewer' : isJoin ? 'Enough are in' : 'Every job is taken'
     : `${word(st.left)} more ${isJoin ? (st.left === 1 ? 'person' : 'people') : st.left === 1 ? 'job' : 'jobs'} and it happens`;
 
   const parallax = {
@@ -325,7 +325,7 @@ function CrewBody({ crew }: { crew: CrewView }) {
           ) : waiting ? (
             <ReasonBox copy={{ tone: 'info', t: `You’re number ${waiting.waitlist!.indexOf(YOU) + 1} on the waitlist.`, s: 'If someone drops out, their place is yours.' }} />
           ) : mine ? (
-            <ReasonBox copy={{ tone: 'info', t: owns ? 'You started this.' : `You’re in as ${labelOf(mine).toLowerCase()}.`, s: `It happens when ${word(st.left)} more ${isJoin ? 'join' : st.left === 1 ? 'job is taken' : 'jobs are taken'}. Closes ${closes}.` }} />
+            <ReasonBox copy={{ tone: 'info', t: owns ? 'You started this.' : isJoin ? 'You’re in.' : `You’re in as ${labelOf(mine).toLowerCase()}.`, s: `It happens when ${word(st.left)} more ${isJoin ? (st.left === 1 ? 'joins' : 'join') : st.left === 1 ? 'job is taken' : 'jobs are taken'}. Closes ${closes}.` }} />
           ) : null}
           {owns && (st.life === 'open' || st.life === 'filling') ? (
             <View testID="owner-actions" style={{ marginTop: 8 }}>
