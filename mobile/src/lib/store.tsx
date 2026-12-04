@@ -1,10 +1,15 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { loadSaved, pick, writeSaved } from './saved';
 import { DEMO_NOW, SEEDS } from './demo';
 import { CREW_SEEDS, OPEN_SEEDS, type Have } from './crews';
 import { RULES } from './rules';
 import {
   YOU,
+  acceptHold,
   advance,
+  hasRoom,
+  heldFor,
+  settleHolds,
   buildPlan,
   cancelPlan,
   checkTake,
@@ -35,8 +40,9 @@ import {
   type Terms,
 } from './match';
 
-// In-memory state for the demo. Swap this for Neon later: the screens only
-// talk to the functions below, never to the state directly.
+// State for the demo. Plans you start or join are saved on the phone
+// (saved.ts) and loaded back when the app opens. Swap saved.ts for Neon
+// later: the screens only talk to the functions below, never to the state.
 //
 // Two kinds of plan live here, on one engine:
 //   aggs:  Join plans with a provider offer (full matcher in match.ts)
@@ -67,8 +73,10 @@ type Store = {
   /** Publish what the start anything builder made. Returns the new plan's id. */
   publish: (d: Draft) => string;
   take: (id: string, role: Role) => PlanReason;
-  /** Leave, or drop out. Someone waiting takes your place. */
+  /** Leave, or drop out. Someone waiting has your place held. Also: pass on a place held for you. */
   leave: (id: string) => void;
+  /** Say yes to a place held for you off the waitlist. */
+  acceptHold: (id: string) => boolean;
   wait: (id: string, role: Role) => boolean;
   /** Starter only. */
   goAnyway: (id: string) => boolean;
@@ -88,7 +96,7 @@ const seedCrews = () => Object.fromEntries(Object.entries(PLAN_SEEDS).map(([k, f
 
 /** Your terms for a slot: free across the whole plan, at the price it shows you now. */
 export function myAsk(plan: Plan, role: Role, idChecked = false): Ask {
-  const slot = plan.slots.find((s) => s.role === role && s.filledBy.length < Math.max(s.max ?? s.need, s.need)) ?? plan.slots.find((s) => s.role === role);
+  const slot = plan.slots.find((s) => s.role === role && hasRoom(s)) ?? plan.slots.find((s) => s.role === role);
   const ex = slot ? exchangeOf(plan, slot) : { type: 'pay_in' as const, amountMinor: plan.pay.priceMinor };
   const priceMinor = ex.type === 'split' ? shareAt(ex.totalMinor ?? 0, (slot?.filledBy.length ?? 0) + 1) : ex.amountMinor;
   return { personId: YOU, role, span: plan.span, priceMinor, swap: ex.type === 'mix' || ex.type === 'swap', idChecked };
@@ -100,7 +108,39 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [order, setOrder] = useState<string[]>(() => Object.keys(PLAN_SEEDS));
   const [me, setMe] = useState<Me>({ id: YOU, name: 'Edem', idChecked: false, haves: ['space'] });
   const [rooms, setRooms] = useState<Record<string, Room>>({});
+  const [loaded, setLoaded] = useState(false);
   const now = DEMO_NOW;
+
+  // Load what was saved on the phone over the fresh seeds, once.
+  // shortcut: a tap in the first moment before the load lands is lost; fine for one local file, a server would merge.
+  useEffect(() => {
+    let live = true;
+    loadSaved().then((s) => {
+      if (!live) return;
+      if (s) {
+        setAggs((all) => ({ ...all, ...s.aggs }));
+        setPlans((all) => {
+          const merged = { ...all, ...s.plans };
+          return Object.fromEntries(Object.entries(merged).map(([k, p]) => [k, settleHolds(p, now)]));
+        });
+        // keep the saved order, then any seed that is new since the save
+        setOrder((o) => {
+          const ids = new Set([...o, ...Object.keys(s.plans)]);
+          const kept = s.order.filter((id) => ids.has(id));
+          return [...kept, ...o.filter((id) => !kept.includes(id))];
+        });
+      }
+      setLoaded(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [now]);
+
+  // Save after every change, once the saved copy is loaded (so seeds never overwrite it).
+  useEffect(() => {
+    if (loaded) writeSaved(pick(plans, aggs, order));
+  }, [loaded, plans, aggs, order]);
   const put = useCallback((slug: string, f: (a: Agg) => Agg | null) => {
     setAggs((all) => {
       const cur = all[slug];
@@ -110,9 +150,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  /** Run a plan change; keep it only when the engine allows it. */
+  /** Run a plan change on the clock (holds that ran out pass on first); keep it only when the engine allows it. */
   const change = (id: string, f: (p: Plan) => Plan | null) => {
-    const next = plans[id] && f(plans[id]);
+    const next = plans[id] && f(settleHolds(plans[id], now));
     if (next) setPlans((all) => ({ ...all, [id]: next }));
     return !!next;
   };
@@ -135,7 +175,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       reset: (slug) => put(slug, () => SEEDS[slug]()),
       publish: (d) => {
-        const id = `mine-${order.length + 1}`;
+        let n = order.length + 1;
+        while (plans[`mine-${n}`]) n++; // saved plans keep their ids
+        const id = `mine-${n}`;
         const plan = buildPlan(id, d, YOU, RULES.area, now);
         setPlans((all) => ({ ...all, [id]: plan }));
         setOrder((o) => [id, ...o]);
@@ -148,7 +190,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (r.reason.code === 'OK') setPlans((all) => ({ ...all, [id]: r.plan }));
         return r.reason;
       },
-      leave: (id) => plans[id] && setPlans((all) => ({ ...all, [id]: leaveSlot(all[id], YOU, now) })),
+      leave: (id) => change(id, (p) => leaveSlot(p, YOU, now)),
+      acceptHold: (id) => change(id, (p) => acceptHold(p, YOU, now)),
       wait: (id, role) => change(id, (p) => joinWaitlist(p, YOU, role, now)),
       goAnyway: (id) => change(id, (p) => goAnyway(p, YOU, now)),
       letFail: (id) => change(id, (p) => letFail(p, YOU, now)),
@@ -195,7 +238,8 @@ export function useCrew(id: string) {
     if (!plan) return null;
     const status = planStatus(plan, now);
     const mine = slotOf(plan, YOU);
+    const held = heldFor(plan, YOU)?.hold;
     const can = (role: Role) => checkTake(plan, myAsk(plan, role, me.idChecked), now);
-    return { plan, status, mine, room, can, now };
+    return { plan, status, mine, held, room, can, now };
   }, [plan, room, now, me.idChecked]);
 }

@@ -64,10 +64,11 @@ test('saving then confirming pins your place', () => {
 });
 
 // ---------- open plans: anyone can start anything ----------
-import { buildPlan, cancelPlan, checkDraft, checkTake, extendDeadline, goAnyway, joinWaitlist, kindFor, leaveSlot, letFail, planStatus, takeSlot } from './match.ts';
+import { acceptHold, buildPlan, cancelPlan, checkDraft, checkTake, extendDeadline, goAnyway, heldFor, joinWaitlist, kindFor, leaveSlot, letFail, planStatus, qtyWords, settleHolds, takeSlot } from './match.ts';
 import type { Ask, Draft, Plan } from './match.ts';
 
 const at = (d: number, h = 9) => new Date(Date.UTC(2026, 11, d, h)).toISOString();
+const H = 3600e3;
 const RULES = { goAnyway: true, goAnywayHours: 24, noShowFeeMinor: 0, perSession: true };
 const draft = (over: Partial<Draft> = {}): Draft => ({
   verb: 'want', what: 'a choir for Christmas Eve', starter: 'person', min: 3, max: 4, jobs: [],
@@ -112,10 +113,84 @@ test('open -> filling -> happening, then late joiners up to the max, then a wait
   assert.equal(checkTake(p, joiner('d'), NOW).code, 'ROLE_FULL');
   p = joinWaitlist(p, 'd', 'Joiner', NOW)!;
   assert.deepEqual(p.slots[0].waitlist, ['d']);
-  // a drop-out: the first one waiting takes the place
+  // a drop-out: the place is kept for the first one waiting until they say yes
   p = leaveSlot(p, 'a', NOW);
+  assert.deepEqual(p.slots[0].holds, [{ personId: 'd', until: new Date(NOW + 2 * H).toISOString() }]);
+  assert.equal(checkTake(p, joiner('e'), NOW).code, 'ROLE_FULL'); // nobody else can take it
+  p = acceptHold(p, 'd', NOW + H)!;
   assert.ok(p.slots[0].filledBy.includes('d'));
+  assert.deepEqual(p.slots[0].holds, []);
   assert.equal(p.stage, 'happening');
+});
+
+// ---------- the 2-hour waitlist hold, on a fake clock ----------
+/** Full at 4 (min 3), with `w1`, `w2` waiting. */
+function fullWithLine(): Plan {
+  let p = buildPlan('hold', draft(), YOU, 'SL', NOW);
+  for (const id of ['a', 'b', 'c']) p = takeSlot(p, joiner(id), NOW).plan;
+  p = joinWaitlist(p, 'w1', 'Joiner', NOW)!;
+  return joinWaitlist(p, 'w2', 'Joiner', NOW)!;
+}
+
+test('the first one waiting has 2 hours to say yes, then it passes on', () => {
+  let p = leaveSlot(fullWithLine(), 'a', NOW);
+  assert.deepEqual(heldFor(p, 'w1')?.hold.until, new Date(NOW + 2 * H).toISOString());
+  assert.deepEqual(p.slots[0].waitlist, ['w2']);
+  // 1h59 later nothing changes
+  assert.equal(settleHolds(p, NOW + 2 * H - 60e3), p);
+  // at 2 hours it is w2's turn, with a full 2 hours from then
+  const later = NOW + 2 * H;
+  p = settleHolds(p, later);
+  assert.equal(heldFor(p, 'w1'), undefined);
+  assert.equal(heldFor(p, 'w2')?.hold.until, new Date(later + 2 * H).toISOString());
+  assert.equal(acceptHold(p, 'w1', later), null); // too late for w1
+  // nobody left: the place is just open again
+  p = settleHolds(p, later + 2 * H);
+  assert.deepEqual(p.slots[0].holds, []);
+  assert.equal(checkTake(p, joiner('e'), later + 2 * H).code, 'OK');
+  assert.ok(p.events!.some((e) => e.kind === 'hold lapsed' && e.by === 'w2'));
+});
+
+test('a hold can not be taken once its time is up, and saying no passes it on at once', () => {
+  const p = leaveSlot(fullWithLine(), 'a', NOW);
+  assert.equal(acceptHold(p, 'w1', NOW + 2 * H), null);
+  assert.ok(acceptHold(p, 'w1', NOW + 2 * H - 1));
+  const q = leaveSlot(p, 'w1', NOW + H); // "pass it on"
+  assert.equal(heldFor(q, 'w1'), undefined);
+  assert.equal(heldFor(q, 'w2')?.hold.until, new Date(NOW + 3 * H).toISOString());
+  assert.equal(joinWaitlist(q, 'w2', 'Joiner', NOW), null); // already has a place kept
+});
+
+test('the hold length comes from the plan rules', () => {
+  const p = leaveSlot({ ...fullWithLine(), rules: { ...RULES, holdHours: 1 } }, 'a', NOW);
+  assert.equal(heldFor(p, 'w1')?.hold.until, new Date(NOW + H).toISOString());
+});
+
+test('taking a held place under the minimum makes it happen', () => {
+  let p = buildPlan('m', draft({ min: 2, max: 2, youIn: false }), YOU, 'SL', NOW);
+  p = takeSlot(takeSlot(p, joiner('a'), NOW).plan, joiner('b'), NOW).plan;
+  p = joinWaitlist(p, 'w1', 'Joiner', NOW)!;
+  p = leaveSlot(p, 'a', NOW);
+  assert.equal(p.stage, 'open'); // under the minimum while w1 decides
+  p = acceptHold(p, 'w1', NOW + 30 * 60e3)!;
+  assert.equal(p.stage, 'happening');
+});
+
+// ---------- quantity: how many of the thing ----------
+test('a quantity is optional, kept on the plan and said in words', () => {
+  assert.equal(buildPlan('q0', draft(), YOU, 'SL', NOW).qty, undefined);
+  const p = buildPlan('q1', draft({ verb: 'need', what: 'store some boxes', jobs: ['some space'], qty: { n: 40, unit: ' Boxes ', each: false } }), YOU, 'SL', NOW);
+  assert.deepEqual(p.qty, { n: 40, unit: 'boxes', each: false });
+  assert.equal(qtyWords(p.qty), '40 boxes');
+  assert.equal(qtyWords({ n: 3, unit: 'trims', each: true }), '3 trims each');
+  assert.equal(qtyWords(undefined), '');
+});
+
+test('the builder checks the quantity in plain words', () => {
+  assert.equal(checkDraft(draft({ qty: { n: 0, unit: 'boxes', each: false } }), NOW), 'Say how many, from 1 to 9999.');
+  assert.equal(checkDraft(draft({ qty: { n: 2.5, unit: 'boxes', each: false } }), NOW), 'Say how many, from 1 to 9999.');
+  assert.equal(checkDraft(draft({ qty: { n: 3, unit: '  ', each: true } }), NOW), 'Say what you are counting, like boxes.');
+  assert.equal(checkDraft(draft({ qty: { n: 3, unit: 'trims', each: true } }), NOW), null);
 });
 
 test('a drop-out under the minimum sends it back to filling', () => {

@@ -8,7 +8,7 @@ import { B, Pic, Say, Tile, Tok } from '@/components/Sentence';
 import { Btn, Card, ReasonBox } from '@/components/ui';
 import { fmtShortDate, fmtTime, fmtWeekday, money } from '@/lib/demo';
 import { exchangeWords, photoFor } from '@/lib/crews';
-import { checkDraft, type Draft, type Exchange, type Verb } from '@/lib/match';
+import { checkDraft, qtyWords, type Draft, type Exchange, type Verb } from '@/lib/match';
 import { RULES, canTakePayment, defaultRules, hasHandover } from '@/lib/rules';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/theme';
@@ -28,14 +28,17 @@ const IDEAS: Record<Verb, string[]> = {
 const JOB_IDEAS = ['someone with a van', 'a strong pair of arms', 'some space', 'someone handy'];
 const PLACES = [RULES.place, 'Brixton', 'Brockwell Park', 'Camberwell'];
 
-type Step = 'what' | 'as' | 'count' | 'when' | 'where' | 'give' | 'price' | 'deadline' | 'who' | 'check';
+type Step = 'what' | 'as' | 'count' | 'qty' | 'when' | 'where' | 'give' | 'price' | 'deadline' | 'who' | 'check';
 const stepsFor = (v: Verb, ex: Exchange['type']): Step[] =>
-  ['what', 'as', 'count', 'when', 'where', 'give', ...(ex === 'free' ? [] : (['price'] as Step[])), 'deadline', 'who', 'check'];
+  ['what', 'as', 'count', 'qty', 'when', 'where', 'give', ...(ex === 'free' ? [] : (['price'] as Step[])), 'deadline', 'who', 'check'];
+const QTY_CHIPS = [1, 2, 3, 5, 10, 20, 40];
+const UNIT_IDEAS: Record<Verb, string> = { want: 'boxes, trims, loaves', need: 'boxes, bags, chairs', got: 'chairs, boxes, hours' };
 
 const QUESTION: Record<Step, (v: Verb) => string> = {
   what: (v) => (v === 'got' ? 'What have you got?' : v === 'need' ? 'What do you need done?' : 'What is it?'),
   as: () => 'Are you doing this as you, or as a business?',
   count: (v) => (v === 'need' ? 'Is everyone doing the same thing, or are there different jobs?' : v === 'got' ? 'How many people can you take?' : 'How many people?'),
+  qty: () => 'How many of it?',
   when: () => 'When?',
   where: () => 'Where?',
   give: () => 'What changes hands?',
@@ -81,6 +84,10 @@ export default function Start() {
   const [max, setMax] = useState(12);
   const [different, setDifferent] = useState(true);
   const [jobs, setJobs] = useState<string[]>(['someone with a van']);
+  // how many of the thing: 0 = no set amount (the default, and what Skip keeps)
+  const [qn, setQn] = useState(0);
+  const [qunit, setQunit] = useState('');
+  const [qeach, setQeach] = useState(verb === 'want');
   const [d, setD] = useState(2);
   const [h, setH] = useState(3);
   const [endD, setEndD] = useState(2);
@@ -131,7 +138,9 @@ export default function Start() {
     weekly, place, online, exchange, deadline: iso(deadline.ms), gate,
     rules: { ...defaultRules(), goAnyway, noShowFeeMinor: noShow ? RULES.noShowFeeWhenOnMinor : 0 },
     youIn: verb === 'want' && starter === 'person',
+    ...(qn > 0 ? { qty: { n: qn, unit: qunit, each: qeach } } : {}),
   };
+  const qtyText = draft.qty && qunit.trim() ? qtyWords({ ...draft.qty, unit: qunit.trim().toLowerCase() }) : '';
   const handover = hasHandover({ mode: verb === 'need' && different ? 'crew' : 'join', verb });
 
   const go = (i: number) => {
@@ -140,6 +149,7 @@ export default function Start() {
   };
   const next = () => {
     if (step === 'what' && !what.trim()) return setErr('Say what it is. A few words is fine.');
+    if (step === 'qty' && qn > 0 && !qunit.trim()) return setErr('Say what you are counting, like boxes.');
     if (step === 'give' && payBlocked) return setErr('Only ID-checked businesses can take money in.');
     if (step === 'check') {
       const bad = checkDraft(draft, now);
@@ -155,6 +165,7 @@ export default function Start() {
     setGive(giveDefault[v]);
     if (v === 'got') setMax(4);
     if (v === 'want') setMax(12);
+    setQeach(v === 'want');
   };
 
   const jump = (s: Step) => () => go(steps.indexOf(s));
@@ -189,6 +200,12 @@ export default function Start() {
             <Tok onPress={jump('count')}>{verb === 'got' ? `up to ${max}` : max > min ? `${min} to ${max}` : String(min)}</Tok> people
           </>
         )
+      ) : null}
+      {seen('qty') && qtyText ? (
+        <>
+          {', '}<Tile icon="box" />
+          {toks(qtyText, jump('qty'))}
+        </>
       ) : null}
       {seen('when') ? (
         <>
@@ -303,6 +320,25 @@ export default function Start() {
               <Text style={{ color: c.mu, fontSize: 13.5, marginTop: 8 }}>After {max}, people wait in line for a place.</Text>
             </>
           )
+        ) : step === 'qty' ? (
+          <>
+            <Row>
+              <Chip label="No set amount" on={qn === 0} onPress={() => { setErr(null); setQn(0); }} />
+              {QTY_CHIPS.map((n) => (
+                <Chip key={n} label={String(n)} on={qn === n} onPress={() => setQn(n)} />
+              ))}
+            </Row>
+            {qn > 0 ? (
+              <>
+                <Stepper label="How many" value={qn} set={setQn} />
+                <Field testID="qty-unit" value={qunit} onChange={(t) => { setErr(null); setQunit(t); }} placeholder={UNIT_IDEAS[verb]} />
+                <Choice icon="users" label="Each person" sub={`like ${qn} ${qunit.trim() || 'trims'} each`} on={qeach} onPress={() => setQeach(true)} />
+                <Choice icon="box" label="In total" sub={`like ${qn} ${qunit.trim() || 'boxes'} for the whole plan`} on={!qeach} onPress={() => setQeach(false)} />
+              </>
+            ) : (
+              <Text style={[styles.small, { color: c.mu }]}>Only if it matters, like 40 boxes or 3 trims each. You can skip this.</Text>
+            )}
+          </>
         ) : step === 'when' ? (
           <>
             <Row>
@@ -400,7 +436,15 @@ export default function Start() {
           </View>
         </View>
         {step !== 'check' && step !== 'what' ? (
-          <Pressable testID="builder-skip" accessibilityRole="button" onPress={() => go(at + 1)} style={{ alignItems: 'center', paddingTop: 10 }}>
+          <Pressable
+            testID="builder-skip"
+            accessibilityRole="button"
+            onPress={() => {
+              if (step === 'qty' && !qunit.trim()) setQn(0); // half an amount: drop it
+              go(at + 1);
+            }}
+            style={{ alignItems: 'center', paddingTop: 10 }}
+          >
             <Text style={{ color: c.mu, fontSize: 14, fontWeight: '600' }}>Skip · keep what’s shown</Text>
           </Pressable>
         ) : null}
@@ -425,6 +469,7 @@ function CheckCard({ draft, count, handover, goAnyway, setGoAnyway, noShow, setN
     <>
       <Card style={{ marginTop: 4, paddingVertical: 6 }}>
         {row('Who’s needed', draft.verb === 'need' && draft.jobs.length ? draft.jobs.filter((j) => j.trim()).join(', ') : draft.verb === 'got' ? `Up to ${draft.max} people` : `${draft.min} to ${draft.max} people`)}
+        {draft.qty ? row('How many', qtyWords({ ...draft.qty, unit: draft.qty.unit.trim().toLowerCase() })) : null}
         {row('It happens when', draft.verb === 'need' && draft.jobs.length ? 'every job is taken' : `${draft.min} ${draft.min === 1 ? 'is' : 'are'} in`)}
         {row('What’s given', exchangeWords(ex, Math.max(count, 1), draft.weekly && ex.type === 'pay_in'))}
         {row('Who can join', draft.gate === 'id' || handover ? 'ID-checked people' : draft.gate === 'invite' ? 'Invite only' : 'Anyone near')}

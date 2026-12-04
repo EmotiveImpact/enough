@@ -3,6 +3,7 @@
 import type { IconName } from '@/components/Icon';
 import { DEMO_NOW, fmtShortDate, money } from './demo';
 import { exchangeOf, planStatus, shareAt, type Exchange, type Life, type Plan, type PlanReason, type Role } from './match';
+import { RULES } from './rules';
 
 const at = (day: number, h: number, mi = 0) => new Date(Date.UTC(2026, 11, day, h, mi)).toISOString();
 
@@ -288,7 +289,25 @@ export function seedLitter(): Plan {
   };
 }
 
+/** Full and happening. Someone dropped out, so the place is held for you off the waitlist. */
+export function seedBread(): Plan {
+  const until = new Date(DEMO_NOW + RULES.waitlistHoldHours * 3600e3).toISOString();
+  return {
+    id: 'bread-railton', mode: 'join', verb: 'want', title: 'Sourdough from the Railton bakery', what: 'sourdough from the Railton bakery', ownerId: 'tunde', starter: 'person',
+    area: 'South London', place: 'Railton Road, Herne Hill', milesAway: 0.4, gate: 'anyone',
+    span: { from: at(13, 9), to: at(13, 11) }, pay: { priceMinor: 900, swap: false }, deadline: at(12, 18),
+    qty: { n: 2, unit: 'loaves', each: true },
+    slots: [{
+      id: 'join', role: 'Joiner', label: 'People', need: 5, max: 6, exchange: { type: 'pay_in', amountMinor: 900, upto: true },
+      filledBy: ['tunde', 'grace', 'ola', ...many(2, 'r')], holds: [{ personId: 'you', until }], waitlist: ['r9'],
+    }],
+    stage: 'happening', rules: { goAnyway: true, goAnywayHours: 24, noShowFeeMinor: 0, perSession: true, holdHours: RULES.waitlistHoldHours },
+    events: [{ at: NOW_ISO, kind: 'drop out', by: 'r5' }, { at: NOW_ISO, kind: 'spot held', by: 'you' }],
+  };
+}
+
 export const OPEN_SEEDS: Record<string, () => Plan> = {
+  'bread-railton': seedBread,
   'skip-railton': seedSkip,
   'yoga-you': seedYoga,
   'litter-pick': seedLitter,

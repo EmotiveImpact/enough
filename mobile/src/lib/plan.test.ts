@@ -1,8 +1,9 @@
 // Run with: npm test (Node 22+). Crew mode and the shared plan model.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { advance, checkTake, fromAgg, leaveSlot, planStatus, takeSlot } from './match.ts';
+import { advance, checkTake, fromAgg, leaveSlot, planStatus, rulesOf, takeSlot } from './match.ts';
 import type { Agg, Ask, Plan, Pledge } from './match.ts';
+import { RULES, defaultRules } from './rules.ts';
 
 const NOW = Date.UTC(2026, 11, 10, 16, 20);
 const day = (d: number, h = 9) => new Date(Date.UTC(2026, 11, d, h)).toISOString();
@@ -136,4 +137,9 @@ test('a matched Join aggregate shows as 7 of 8 in the shared model', () => {
   assert.equal(s.filled, 7);
   assert.equal(s.total, 8);
   assert.equal(s.happening, false);
+});
+
+test('the engine defaults match rules.ts, so old saved plans get the same 2-hour hold', () => {
+  assert.equal(RULES.waitlistHoldHours, 2);
+  assert.deepEqual(rulesOf(toyDrive()), defaultRules());
 });

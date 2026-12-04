@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { faces, photos } from '@/assets';
 import { fmtTime, fmtWeekday, money, word } from '@/lib/demo';
 import { ROLE, metaFor, person, rolesFor, spanWords, lifeWords, priceWords } from '@/lib/crews';
-import { YOU, planStatus, type Plan, type Role } from '@/lib/match';
+import { YOU, heldFor, planStatus, qtyWords, type Plan, type Role } from '@/lib/match';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/theme';
 import { Icon } from './Icon';
@@ -145,6 +145,8 @@ export function StoreCard({ plan }: { plan: Plan }) {
   const fits = rolesFor(me.haves);
   const owner = person(plan.ownerId);
   const youIn = plan.slots.some((s) => s.filledBy.includes(YOU));
+  const held = !!heldFor(plan, YOU);
+  const qty = plan.qty ? ` · ${qtyWords(plan.qty)}` : '';
   const missing = st.missing.map((m) => m.role);
   const fitsYou = !youIn && !st.closed && missing.some((r) => fits.has(r));
   const life = lifeWords(plan, now);
@@ -160,14 +162,14 @@ export function StoreCard({ plan }: { plan: Plan }) {
         thumb={meta.thumb}
         title={plan.title}
         line1={plan.ownerId === YOU ? 'Started by you' : owner.full}
-        line2={`${spanWords(plan)} · ${plan.area}`}
+        line2={`${spanWords(plan)}${qty || ` · ${plan.area}`}`}
         price={priceWords(plan)}
         row={{ kind: 'faces', ks: [], you: ids.includes(YOU), more: ids.filter((x) => x !== YOU).length || undefined }}
         filled={st.filled}
         total={st.total}
         ok={st.happening}
         tag={st.happening || st.closed ? life.tag : `Needs ${word(st.left)} more`}
-        foot={plan.ownerId === YOU && st.life === 'short' ? 'Your call: go anyway?' : ids.includes(YOU) ? 'You’re in' : plan.verb === 'got' ? 'Offer' : plan.weekly ? 'Every week' : 'Join plan'}
+        foot={plan.ownerId === YOU && st.life === 'short' ? 'Your call: go anyway?' : held ? 'A spot is held for you' : ids.includes(YOU) ? 'You’re in' : plan.verb === 'got' ? 'Offer' : plan.weekly ? 'Every week' : 'Join plan'}
         mode="join"
         closes={closes}
         onPress={go}
@@ -184,7 +186,7 @@ export function StoreCard({ plan }: { plan: Plan }) {
       thumb={meta.thumb}
       title={plan.title}
       line1={`${owner.name === 'You' ? 'You' : owner.full} · started it`}
-      line2={`${spanWords(plan)}${plan.place ? ` · ${plan.place}` : ''}`}
+      line2={`${spanWords(plan)}${qty || (plan.place ? ` · ${plan.place}` : '')}`}
       price={priceWords(plan)}
       row={{ kind: 'roles', seats }}
       filled={st.filled}

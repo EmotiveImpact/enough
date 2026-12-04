@@ -89,6 +89,11 @@ for (const scheme of ['light', 'dark']) {
     await shot('13-start-as');
     await next(); // how many
     await shot('14-start-count');
+    await next(); // how many of it (skippable)
+    await shot('14a-start-qty');
+    await page.getByText('3', { exact: true }).first().click();
+    await tid('qty-unit').fill('carols');
+    await shot('14a2-start-qty-set');
     await next(); // when
     await shot('14b-start-when');
     await next(); // where
@@ -106,9 +111,14 @@ for (const scheme of ['light', 'dark']) {
     await shot('14h-new-plan');
     // the bar is hidden on plan pages; this button goes Home and keeps the new plan
     await page.getByText('Share it with neighbours', { exact: true }).click();
-    await page.locator('[data-testid="card-mine-7"]').waitFor();
-    await page.locator('[data-testid="card-mine-7"]').scrollIntoViewIfNeeded();
+    await page.locator('[data-testid="card-mine-8"]').waitFor();
+    await page.locator('[data-testid="card-mine-8"]').scrollIntoViewIfNeeded();
     await shot('14i-home-new-plan');
+    // close and open again: the plan is saved on the device
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.locator('[data-testid="card-mine-8"]').waitFor({ timeout: 10000 });
+    await page.locator('[data-testid="card-mine-8"]').scrollIntoViewIfNeeded();
+    await shot('14m-home-after-reload');
   });
   await step('builder need', async () => {
     const tid = (id) => page.locator(`[data-testid="${id}"]`);
@@ -119,7 +129,7 @@ for (const scheme of ['light', 'dark']) {
     await next(); // jobs
     await page.getByText('a strong pair of arms', { exact: true }).click();
     await shot('14j-start-jobs');
-    for (let i = 0; i < 7; i++) await next();
+    for (let i = 0; i < 8; i++) await next(); // count, how many, when, where, give, price, deadline, who
     await shot('14k-start-need-check');
     await page.getByText('Publish', { exact: true }).click();
     await shot('14l-new-crew');
@@ -150,6 +160,14 @@ for (const scheme of ['light', 'dark']) {
     await shot('48-search-start-it');
     await page.locator('[data-testid="search-start-it"]').click();
     await shot('49-start-from-search');
+  });
+  await step('held spot', async () => {
+    await page.goto(BASE + '/crew/bread-railton', { waitUntil: 'networkidle' });
+    await shot('50-held-spot');
+    await scroll(page, 'crew-scroll', 420);
+    await shot('51-held-spot-scrolled');
+    await page.getByText('Take my spot', { exact: true }).click();
+    await shot('52-held-taken');
   });
   await step('what have you got', async () => {
     await page.goto(BASE + '/got', { waitUntil: 'networkidle' });
