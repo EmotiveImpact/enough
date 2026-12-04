@@ -93,6 +93,7 @@ for (const scheme of ['light', 'dark']) {
     await shot('14b-start-when');
     await next(); // where
     await shot('14c-start-where');
+    await next(); // what changes hands
     await tid('give-free').click();
     await shot('14d-start-give');
     await next(); // free: no price question
@@ -142,6 +143,11 @@ for (const scheme of ['light', 'dark']) {
     await shot('46-home-states');
     await scroll(page, 'home-scroll', 2100);
     await shot('47-home-states-crews');
+    await page.locator('[data-testid="tab-search"]').click();
+    await page.locator('[data-testid="search-input"]').fill('a pottery class');
+    await shot('48-search-start-it');
+    await page.locator('[data-testid="search-start-it"]').click();
+    await shot('49-start-from-search');
   });
   await step('what have you got', async () => {
     await page.goto(BASE + '/got', { waitUntil: 'networkidle' });

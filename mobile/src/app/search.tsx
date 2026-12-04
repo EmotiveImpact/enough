@@ -39,7 +39,7 @@ export default function Search() {
       key: p.id,
       thumb: metaFor(p).thumb,
       title: p.title,
-      sub: spanWords(p),
+      sub: p.place ? `${spanWords(p)} · ${p.place}` : spanWords(p),
       mode: p.mode === 'crew' ? 'Crew' : 'Join',
       count: p.mode === 'crew' ? `${st.filled} of ${st.total} roles` : `${st.filled} of ${st.total}`,
       go: () => router.push({ pathname: '/crew/[id]', params: { id: p.id } }),
@@ -110,7 +110,21 @@ export default function Search() {
               </Pressable>
             ))
           ) : (
-            <Text style={{ color: c.mu, fontSize: 15, padding: 16 }}>Nothing yet. Start it with the + below.</Text>
+            <Pressable
+              testID="search-start-it"
+              accessibilityRole="button"
+              onPress={() => router.push({ pathname: '/start', params: { verb: 'want', q: q.trim() } })}
+              style={({ pressed }) => [styles.hit, pressed && { opacity: 0.6 }]}
+            >
+              <View style={[styles.thumb, { backgroundColor: c.so, alignItems: 'center', justifyContent: 'center' }]}>
+                <Icon name="plus" size={20} color={c.aci} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: c.ink, fontSize: 16, fontWeight: '700' }}>Nothing found. Start it</Text>
+                <Text numberOfLines={1} style={{ color: c.mu, fontSize: 14, marginTop: 2 }}>“{q.trim()}”, with your own terms</Text>
+              </View>
+              <Icon name="arrow" size={18} color={c.mu} />
+            </Pressable>
           )}
         </View>
       </Animated.ScrollView>

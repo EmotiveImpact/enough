@@ -229,7 +229,7 @@ export function priceWords(plan: Plan): string {
 /** One line for the state of a plan, for cards and banners. */
 export function lifeWords(plan: Plan, now: number): { life: Life; tag: string; ok: boolean } {
   const st = planStatus(plan, now);
-  const left = st.total - st.filled;
+  const left = st.left;
   switch (st.life) {
     case 'open': return { life: st.life, tag: `Needs ${left}`, ok: false };
     case 'filling': return { life: st.life, tag: `Needs ${left} more`, ok: false };

@@ -167,3 +167,12 @@ test('each exchange checks its own terms: split, pay out, distance, ID', () => {
   const ask = { ...joiner('a'), role: help.slots[0].role, priceMinor: 2500 };
   assert.deepEqual(checkTake(help, ask, NOW), { code: 'ASK_TOO_HIGH', offer: 2000, ask: 2500 });
 });
+
+test('an optional job does not hold the plan back', () => {
+  const p = buildPlan('o', draft({ verb: 'need', jobs: ['pickers', 'tea and biscuits'] }), YOU, 'SL', NOW);
+  p.slots[1].required = false;
+  assert.equal(planStatus(p, NOW).left, 1);
+  const q = takeSlot(p, { ...joiner('a'), role: p.slots[0].role }, NOW).plan;
+  assert.equal(q.stage, 'happening');
+  assert.equal(planStatus(q, NOW).filled, 2); // pickers and organiser; tea is still open
+});

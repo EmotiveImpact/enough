@@ -403,6 +403,8 @@ export type PlanStatus = {
   total: number;
   /** Required groups still under their minimum. */
   missing: { role: Role; label: string; short: number }[];
+  /** How many more people it needs to happen. Optional jobs do not count. */
+  left: number;
   happening: boolean;
   /** Nobody new can take a slot: failed, cancelled, short, or the deadline passed. */
   closed: boolean;
@@ -455,7 +457,8 @@ export function planStatus(plan: Plan, nowMs: number): PlanStatus {
 
   const happening = life === 'happening' || life === 'confirmed' || life === 'handover' || life === 'done';
   const closed = life === 'failed' || life === 'cancelled' || life === 'short';
-  return { mode: plan.mode, life, filled, total, missing, happening, closed, ...(life === 'short' ? { failsAt } : {}) };
+  const left = missing.reduce((n, m) => n + m.short, 0);
+  return { mode: plan.mode, life, filled, total, missing, left, happening, closed, ...(life === 'short' ? { failsAt } : {}) };
 }
 
 /** Where a person sits in a plan, if anywhere. */

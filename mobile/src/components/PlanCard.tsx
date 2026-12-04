@@ -166,7 +166,7 @@ export function StoreCard({ plan }: { plan: Plan }) {
         filled={st.filled}
         total={st.total}
         ok={st.happening}
-        tag={st.happening || st.closed ? life.tag : `Needs ${word(st.total - st.filled)} more`}
+        tag={st.happening || st.closed ? life.tag : `Needs ${word(st.left)} more`}
         foot={plan.ownerId === YOU && st.life === 'short' ? 'Your call: go anyway?' : ids.includes(YOU) ? 'You’re in' : plan.verb === 'got' ? 'Offer' : plan.weekly ? 'Every week' : 'Join plan'}
         mode="join"
         closes={closes}

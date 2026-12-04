@@ -61,6 +61,10 @@ const GIVE: { type: Exchange['type']; label: string; sub: string; icon: IconName
 ];
 const giveDefault: Record<Verb, Exchange['type']> = { want: 'pay_in', need: 'pay_out', got: 'pay_in' };
 
+/** Typed text as tappable words, so a long answer wraps instead of running off the line. */
+const toks = (text: string, onPress: () => void) =>
+  text.split(/\s+/).filter(Boolean).flatMap((w, i) => [...(i ? [' '] : []), <Tok key={`${i}${w}`} onPress={onPress}>{w}</Tok>]);
+
 export default function Start() {
   const { c } = useTheme();
   const top = useHeaderSpace();
@@ -172,12 +176,12 @@ export default function Start() {
         <Text style={{ color: '#fff', fontSize: step === 'check' ? 26 : 23, fontWeight: '700', letterSpacing: -0.7 }}>{VERB_WORD[verb]}</Text>
       </Pressable>{' '}
       {what.trim() ? <Pic k={pic} /> : null}
-      {what.trim() ? <Tok onPress={jump('what')}>{what.trim()}</Tok> : <Tok onPress={jump('what')}>…</Tok>}
+      {what.trim() ? toks(what, jump('what')) : <Tok onPress={jump('what')}>…</Tok>}
       {seen('count') ? (
         verb === 'need' ? (
           <>
             {' '}with <Tile icon="users" />
-            <Tok onPress={jump('count')}>{different ? jobs.filter((j) => j.trim()).join(' and ') || 'some help' : `${min} helpers`}</Tok>
+            {toks(different ? jobs.filter((j) => j.trim()).join(' and ') || 'some help' : `${min} helpers`, jump('count'))}
           </>
         ) : (
           <>
@@ -189,24 +193,24 @@ export default function Start() {
       {seen('when') ? (
         <>
           {' '}{weekly ? 'every' : 'on'} <Tile icon="cal" />
-          <Tok onPress={jump('when')}>{weekly ? `${fmtWeekday(iso(fromMs))}, ${fmtTime(iso(fromMs))}` : whenWords}</Tok>
+          {toks(weekly ? `${fmtWeekday(iso(fromMs))}, ${fmtTime(iso(fromMs))}` : whenWords, jump('when'))}
         </>
       ) : null}
       {seen('where') ? (
         <>
           {' '}{online ? '' : 'in'} <Tile icon="pin" />
-          <Tok onPress={jump('where')}>{online ? 'online' : place.trim() || RULES.place}</Tok>
+          {toks(online ? 'online' : place.trim() || RULES.place, jump('where'))}
         </>
       ) : null}
       {seen('give') ? (
         <>
           {', '}<Tile icon={give === 'swap' || give === 'mix' ? 'swap' : give === 'free' ? 'heart' : 'gbp'} />
-          <Tok onPress={jump(steps.includes('price') ? 'price' : 'give')}>{giveWords}</Tok>
+          {toks(giveWords, jump(steps.includes('price') ? 'price' : 'give'))}
         </>
       ) : null}
       {seen('deadline') ? (
         <>
-          {verb === 'want' ? ', if enough join' : ''} by <Tok onPress={jump('deadline')}>{`${fmtWeekday(iso(deadline.ms)).slice(0, 3)} ${fmtTime(iso(deadline.ms))}`}</Tok>.
+          {verb === 'want' ? ', if enough join' : ''} by {toks(`${fmtWeekday(iso(deadline.ms)).slice(0, 3)} ${fmtTime(iso(deadline.ms))}.`, jump('deadline'))}
         </>
       ) : null}
     </Say>

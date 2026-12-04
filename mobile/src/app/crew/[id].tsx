@@ -61,7 +61,7 @@ function CrewBody({ crew }: { crew: CrewView }) {
   const full = reason?.code === 'ROLE_FULL';
   const ex = exchangeOf(plan, plan.slots.find((s) => s.role !== 'Connector') ?? plan.slots[0]);
   const exWords = exchangeWords(ex, Math.max(plan.slots[0]?.filledBy.length ?? 1, plan.slots[0]?.need ?? 1), !!plan.weekly && ex.type === 'pay_in');
-  const closes = `${fmtWeekday(plan.deadline).slice(0, 3)} ${fmtShortDate(plan.deadline)}, ${fmtTime(plan.deadline)}`;
+  const closes = `${fmtShortDate(plan.deadline)}, ${fmtTime(plan.deadline)}`;
   const failsAt = st.failsAt ? `${fmtWeekday(st.failsAt).slice(0, 3)} ${fmtTime(st.failsAt)}` : '';
   const say = (ok: boolean, words: string) => setMsg(ok ? null : words);
 
@@ -82,9 +82,15 @@ function CrewBody({ crew }: { crew: CrewView }) {
   const room = () => router.push({ pathname: '/room/[id]', params: { id: plan.id } });
 
   const others = plan.slots.flatMap((s) => s.filledBy).filter((p) => p !== YOU);
-  const line = st.happening
-    ? 'Every role is filled'
-    : `${word(st.total - st.filled)} more ${isJoin ? (st.total - st.filled === 1 ? 'person' : 'people') : st.total - st.filled === 1 ? 'role' : 'roles'} and it happens`;
+  const line = st.life === 'failed'
+    ? 'It didn’t fill by the deadline'
+    : st.life === 'cancelled'
+      ? 'Called off'
+      : st.life === 'short'
+        ? `Short by ${word(st.left)} at the deadline`
+        : st.happening
+    ? isJoin ? 'Enough are in' : 'Every job is taken'
+    : `${word(st.left)} more ${isJoin ? (st.left === 1 ? 'person' : 'people') : st.left === 1 ? 'job' : 'jobs'} and it happens`;
 
   const parallax = {
     transform: [
@@ -217,6 +223,15 @@ function CrewBody({ crew }: { crew: CrewView }) {
               <B>{fmtShortDate(plan.span.from)}</B> to <Cal month={MON[new Date(plan.span.to).getUTCMonth()]} day={dayNum(plan.span.to)} />
               <B>{fmtShortDate(plan.span.to)}.</B>
             </Say>
+          ) : !isJoin && plan.what ? (
+            <Say size={26} style={{ marginTop: 22 }}>
+              {owner.face ? <Face k={owner.face} /> : null}
+              <B>{owner.name}</B> {owns ? 'need' : 'needs'} <Pic k={meta.thumb} />
+              <B>{`${plan.what.replace(/^to /, 'to ')}`}</B> on <Tile icon="cal" />
+              <B>{fmtShortDate(plan.span.from)}</B> at <Tile icon="pin" />
+              <B>{`${plan.place ?? plan.area}.`}</B> It gives <Tile icon={ex.type === 'swap' || ex.type === 'mix' ? 'swap' : ex.type === 'free' ? 'heart' : 'gbp'} />
+              <B>{`${exWords.replace(/^Pays /, '').toLowerCase()}.`}</B>
+            </Say>
           ) : !isJoin ? (
             <Say size={26} style={{ marginTop: 22 }}>
               {owner.face ? <Face k={owner.face} /> : null}
@@ -310,7 +325,7 @@ function CrewBody({ crew }: { crew: CrewView }) {
           ) : waiting ? (
             <ReasonBox copy={{ tone: 'info', t: `You’re number ${waiting.waitlist!.indexOf(YOU) + 1} on the waitlist.`, s: 'If someone drops out, their place is yours.' }} />
           ) : mine ? (
-            <ReasonBox copy={{ tone: 'info', t: owns ? 'You started this.' : `You’re in as ${labelOf(mine).toLowerCase()}.`, s: `It happens when ${word(st.total - st.filled)} more ${isJoin ? 'join' : 'jobs are taken'}. Closes ${closes}.` }} />
+            <ReasonBox copy={{ tone: 'info', t: owns ? 'You started this.' : `You’re in as ${labelOf(mine).toLowerCase()}.`, s: `It happens when ${word(st.left)} more ${isJoin ? 'join' : st.left === 1 ? 'job is taken' : 'jobs are taken'}. Closes ${closes}.` }} />
           ) : null}
           {owns && (st.life === 'open' || st.life === 'filling') ? (
             <View testID="owner-actions" style={{ marginTop: 8 }}>
