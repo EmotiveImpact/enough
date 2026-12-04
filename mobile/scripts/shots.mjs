@@ -106,7 +106,8 @@ for (const scheme of ['light', 'dark']) {
     await shot('14h-new-plan');
     // the bar is hidden on plan pages; this button goes Home and keeps the new plan
     await page.getByText('Share it with neighbours', { exact: true }).click();
-    await scroll(page, 'home-scroll', 1300);
+    await page.locator('[data-testid="card-mine-7"]').waitFor();
+    await page.locator('[data-testid="card-mine-7"]').scrollIntoViewIfNeeded();
     await shot('14i-home-new-plan');
   });
   await step('builder need', async () => {
