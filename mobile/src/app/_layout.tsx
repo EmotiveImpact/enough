@@ -1,12 +1,25 @@
 import { Stack } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { MenuProvider } from '@/components/Menu';
+import { TabBar } from '@/components/TabBar';
 import { StoreProvider } from '@/lib/store';
 import { ThemeProvider, useTheme } from '@/theme';
 
+// Main screens swap in place under the bottom bar; everything else pushes.
+const TAB = { animation: 'none' } as const;
+
 function Nav() {
   const { c } = useTheme();
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.cv } }} />;
+  return (
+    <>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.cv } }}>
+        <Stack.Screen name="index" options={TAB} />
+        <Stack.Screen name="search" options={TAB} />
+        <Stack.Screen name="crews" options={TAB} />
+        <Stack.Screen name="you/index" options={TAB} />
+      </Stack>
+      <TabBar />
+    </>
+  );
 }
 
 export default function RootLayout() {
@@ -14,9 +27,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ThemeProvider>
         <StoreProvider>
-          <MenuProvider>
-            <Nav />
-          </MenuProvider>
+          <Nav />
         </StoreProvider>
       </ThemeProvider>
     </SafeAreaProvider>
