@@ -7,7 +7,7 @@ import { Header, useHeaderSpace } from '@/components/Header';
 import { Icon } from '@/components/Icon';
 import { Card, Faces } from '@/components/ui';
 import { faces } from '@/assets';
-import { DEMO_NOW, dayNum, fmtShortDate } from '@/lib/demo';
+import { DEMO_NOW, dayNum, fmtShortDate, fmtWeekday } from '@/lib/demo';
 import { metaFor, person, spanDays } from '@/lib/crews';
 import { YOU } from '@/lib/match';
 import { useCrew, useStore } from '@/lib/store';
@@ -113,7 +113,7 @@ export default function CrewRoom() {
         {/* checklist you can tick */}
         <Card style={{ marginTop: 16, paddingVertical: 6 }}>
           <View style={styles.listHead}>
-            <Text style={{ color: c.ink, fontSize: 16, fontWeight: '800' }}>Before {DAY3[new Date(first).getUTCDay()]}day</Text>
+            <Text style={{ color: c.ink, fontSize: 16, fontWeight: '800' }}>Before {fmtWeekday(first)}</Text>
             <Text style={{ color: c.mu, fontSize: 13 }}>
               {done} of {meta.checklist.length} done
             </Text>
@@ -185,7 +185,7 @@ export default function CrewRoom() {
             </Text>
             <View style={styles.dec}>
               <Dec label="No" icon="close" onPress={() => say('no')} />
-              <Dec label="A question" icon="chat" onPress={() => say('question')} />
+              <Dec label="Ask" icon="chat" onPress={() => say('question')} />
               <Dec label="I’m in" icon="check" onPress={() => say('in')} primary disabled={!status.happening} />
             </View>
           </>

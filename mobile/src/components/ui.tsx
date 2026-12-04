@@ -94,7 +94,7 @@ export function Faces({ ks, size = 32, more, you, ring }: { ks: string[]; size?:
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
       {ks.map((k, i) => dot(i, <Image source={faces[k]} style={{ width: '100%', height: '100%' }} contentFit="cover" />))}
       {more ? dot(ks.length, <Text style={{ fontSize: size * 0.36, fontWeight: '700', color: c.mu }}>+{more}</Text>) : null}
-      {you ? dot(ks.length + 1, <Text style={{ fontSize: size * 0.32, fontWeight: '800', color: '#fff' }}>You</Text>, c.ac) : null}
+      {you ? dot(ks.length + (more ? 1 : 0), <Text style={{ fontSize: size * 0.32, fontWeight: '800', color: '#fff' }}>You</Text>, c.ac) : null}
     </View>
   );
 }

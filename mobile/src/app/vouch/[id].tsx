@@ -37,8 +37,8 @@ export default function Vouch() {
 
   return (
     <View style={{ flex: 1, backgroundColor: brand.blue }}>
-      <ScrollView testID="vouch-scroll" contentContainerStyle={{ paddingBottom: 130 + insets.bottom }}>
-        <View style={{ paddingTop: top + 4, paddingHorizontal: 22, paddingBottom: 30 }}>
+      <ScrollView testID="vouch-scroll" style={{ marginTop: top - 8 }} contentContainerStyle={{ flexGrow: 1 }}>
+        <View style={{ paddingTop: 12, paddingHorizontal: 22, paddingBottom: 30 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={styles.dot} />
             <Text style={{ color: 'rgba(255,255,255,0.86)', fontSize: 13.5, fontWeight: '700' }}>Handover done · {meta.what} checked</Text>
@@ -53,7 +53,7 @@ export default function Vouch() {
           </View>
         </View>
 
-        <View style={[styles.sheet, { backgroundColor: c.cv }]}>
+        <View style={[styles.sheet, { backgroundColor: c.cv, paddingBottom: 130 + insets.bottom }]}>
           <View style={[styles.grab, { backgroundColor: c.ln }]} />
           <Text style={{ color: c.ink, fontSize: 22, fontWeight: '800', letterSpacing: -0.5 }}>{finished ? 'Thanks for vouching' : 'Vouch for your crew'}</Text>
           <Text style={{ color: c.mu, fontSize: 14, marginTop: 4, marginBottom: 6 }}>Tap what was true. It is how neighbours decide who to trust.</Text>
@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
   lead: { color: 'rgba(255,255,255,0.7)', fontSize: 23, lineHeight: 30, fontWeight: '600', letterSpacing: -0.6 },
   meta: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 20, paddingTop: 14, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.18)' },
   metaT: { color: 'rgba(255,255,255,0.75)', fontSize: 13, fontWeight: '600' },
-  sheet: { borderTopLeftRadius: 32, borderTopRightRadius: 32, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 30, minHeight: 600 },
+  sheet: { flexGrow: 1, borderTopLeftRadius: 32, borderTopRightRadius: 32, paddingHorizontal: 18, paddingTop: 12 },
   grab: { width: 38, height: 5, borderRadius: 3, alignSelf: 'center', marginBottom: 14 },
   card: { borderRadius: 24, padding: 14, marginTop: 12 },
   face: { width: 42, height: 42, borderRadius: 21 },

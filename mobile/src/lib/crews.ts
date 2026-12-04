@@ -74,7 +74,7 @@ export const CREW_META: Record<string, CrewMeta> = {
     note: { from: 'grace', text: 'Boxes are in the church hall, ready from 9 on Saturday.', secs: 14 },
     inside: [
       { photo: 'c_toys', label: 'Toys' },
-      { photo: 'c_toys2', label: 'Wooden trains' },
+      { photo: 'c_toys2', label: 'Trains' },
       { photo: 'c_hands', label: 'Sealed boxes' },
     ],
   },
