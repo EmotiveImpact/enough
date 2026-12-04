@@ -98,6 +98,7 @@ function MenuPage({ page, prev, go, pop, nav }: PageProps) {
   const { c, mode, setMode } = useTheme();
   const insets = useSafeAreaInsets();
   const store = useStore();
+  const menu = useMenu();
   const { me, plans, order, now } = store;
   const all = order.map((id) => plans[id]).filter(Boolean);
   const myCrews = all.filter((p) => p.mode === 'crew' && (p.ownerId === YOU || p.slots.some((s) => s.filledBy.includes(YOU))));
@@ -105,7 +106,7 @@ function MenuPage({ page, prev, go, pop, nav }: PageProps) {
   const title = page.k === 'crew' ? `${metaFor(plans[page.id]).short} crew` : page.k === 'role' ? `${plans[page.id]?.slots.find((s) => s.id === page.slot)?.role} role` : TITLES[page.k];
   const prevTitle = prev ? (prev.k === 'crew' ? `${metaFor(plans[prev.id]).short} crew` : TITLES[prev.k]) : '';
 
-  const Row = ({ icon, label, sub, right, onPress, testID }: { icon: IconName; label: string; sub?: string; right?: string; onPress?: () => void; testID?: string }) => (
+  const Row = ({ icon, label, sub, right, badge, onPress, testID }: { icon: IconName; label: string; sub?: string; right?: string; badge?: string; onPress?: () => void; testID?: string }) => (
     <Pressable testID={testID} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.row, pressed && { backgroundColor: c.ch }]}>
       <View style={[styles.rowIc, { backgroundColor: c.cv }]}>
         <Icon name={icon} size={20} color={c.ink} />
@@ -115,6 +116,11 @@ function MenuPage({ page, prev, go, pop, nav }: PageProps) {
         {sub ? <Text style={{ color: c.mu, fontSize: 13, marginTop: 1 }}>{sub}</Text> : null}
       </View>
       {right ? <Text style={{ color: c.mu, fontSize: 14, marginRight: 4 }}>{right}</Text> : null}
+      {badge ? (
+        <View style={styles.red}>
+          <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>{badge}</Text>
+        </View>
+      ) : null}
       {onPress ? (
         <View style={{ transform: [{ rotate: '180deg' }] }}>
           <Icon name="back" size={16} color={c.fa} />
@@ -147,16 +153,21 @@ function MenuPage({ page, prev, go, pop, nav }: PageProps) {
             <Row icon="users" label="View profile" sub="What neighbours see" onPress={() => go({ k: 'profile' })} />
           </Group>
           <Group>
-            <Row testID="menu-plans" icon="users" label="Your plans" right={String(all.filter((p) => p.mode === 'join').length + 2)} onPress={() => go({ k: 'plans' })} />
-            <Row testID="menu-crews" icon="swap" label="Your crews" right={String(crewList.length)} onPress={() => go({ k: 'crews' })} />
-            <Row testID="menu-got" icon="home" label="What I’ve got" onPress={() => go({ k: 'got' })} />
-            <Row testID="menu-money" icon="gbp" label="Money" onPress={() => go({ k: 'money' })} />
-            <Row icon="star" label="Vouches" onPress={() => go({ k: 'vouches' })} />
-            <Row icon="chat" label="Messages" right="2" onPress={() => go({ k: 'messages' })} />
-          </Group>
-          <Group>
-            <Row testID="menu-settings" icon="wrench" label="Settings" onPress={() => go({ k: 'settings' })} />
-            <Row icon="shield" label="Help and safety" onPress={() => go({ k: 'help' })} />
+            <Row testID="menu-plans" icon="cal" label="Your plans" sub={`${all.filter((p) => p.mode === 'join').length + 2} open · Sunday trims`} onPress={() => go({ k: 'plans' })} />
+            <Row
+              testID="menu-crews"
+              icon="swap"
+              label="Your crews"
+              sub={crewList.map((p) => metaFor(p).short).join(' · ')}
+              right={String(crewList.length)}
+              onPress={() => go({ k: 'crews' })}
+            />
+            <Row testID="menu-got" icon="home" label="What I’ve got" sub={HAVES.filter((h) => me.haves.includes(h.key)).map((h) => h.label).join(', ') || 'Nothing yet'} onPress={() => go({ k: 'got' })} />
+            <Row testID="menu-money" icon="gbp" label="Money" sub="£60 on its way" onPress={() => go({ k: 'money' })} />
+            <Row icon="star" label="Vouches" sub={`${person(YOU).vouches} from neighbours`} onPress={() => go({ k: 'vouches' })} />
+            <Row icon="chat" label="Messages" sub="Grace: Boxes are in the hall" badge="2" onPress={() => go({ k: 'messages' })} />
+            <Row testID="menu-settings" icon="wrench" label="Settings" sub="Appearance, alerts, area" onPress={() => go({ k: 'settings' })} />
+            <Row icon="shield" label="Help and safety" sub="House rules, report a problem" onPress={() => go({ k: 'help' })} />
           </Group>
         </>
       );
@@ -223,7 +234,9 @@ function MenuPage({ page, prev, go, pop, nav }: PageProps) {
             })}
           </Group>
           <Group>
-            <Row icon="chat" label="Open the crew room" onPress={() => nav(() => router.push({ pathname: '/room/[id]', params: { id: p.id } }))} />
+            <Row icon="chat" label="Crew room" sub="2 new messages" onPress={() => nav(() => router.push({ pathname: '/room/[id]', params: { id: p.id } }))} />
+            <Row icon="clock" label="Handover" sub={`${fmtShortDate(p.span.from)} · drop-off`} onPress={() => nav(() => router.push({ pathname: '/handover/[id]', params: { id: p.id } }))} />
+            <Row icon="lock" label="Money" sub={`${money(p.pay.priceMinor)} held by our payment partner`} onPress={() => go({ k: 'money' })} />
             <Row icon="arrow" label="See the plan" onPress={() => nav(() => router.push({ pathname: '/crew/[id]', params: { id: p.id } }))} />
           </Group>
         </>
@@ -272,12 +285,13 @@ function MenuPage({ page, prev, go, pop, nav }: PageProps) {
       body = (
         <>
           <View style={[styles.roleHead, { backgroundColor: c.sf }]}>
-            <Text style={{ color: c.mu, fontSize: 13.5 }}>Waiting for you</Text>
+            <Text style={{ color: c.mu, fontSize: 13.5 }}>On its way</Text>
             <Text style={{ color: c.ink, fontSize: 40, fontWeight: '800', letterSpacing: -1.5 }}>£60</Text>
-            <Text style={{ color: c.mu, fontSize: 13.5 }}>Toy drive · when the boxes leave</Text>
+            <Text style={{ color: c.mu, fontSize: 13.5 }}>From the toy drive · when the boxes leave</Text>
           </View>
           <Group>
             <Row testID="menu-payouts" icon="arrow" label="Payouts" sub="Where your money goes" onPress={() => go({ k: 'payouts' })} />
+            <Row icon="lock" label="Held for your plans" sub="Sunday trims · £18" right="£18" />
             <Row icon="swap" label="Swaps" sub="Nothing open" />
           </Group>
           <Note>Nothing is taken until a plan happens. Money is held by our payment partner, never by Enough.</Note>
@@ -379,6 +393,9 @@ function MenuPage({ page, prev, go, pop, nav }: PageProps) {
             <Text style={{ color: c.aci, fontSize: 17 }}>{prevTitle}</Text>
           </Pressable>
         )}
+        <Pressable testID="menu-close" accessibilityRole="button" accessibilityLabel="Close menu" onPress={menu.close} style={styles.close}>
+          <Icon name="close" size={22} color={c.mu} />
+        </Pressable>
       </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: insets.bottom + 100 }}>
         {page.k !== 'root' ? <Text style={[styles.h1, { color: c.ink }]}>{title}</Text> : null}
@@ -398,6 +415,8 @@ function MenuPage({ page, prev, go, pop, nav }: PageProps) {
 
 const styles = StyleSheet.create({
   dim: { backgroundColor: 'rgba(10,12,20,0.45)' },
+  red: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: '#E5484D', alignItems: 'center', justifyContent: 'center', marginRight: 4 },
+  close: { position: 'absolute', right: 6, top: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   panel: { position: 'absolute', left: 0, top: 0, bottom: 0, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 20, shadowOffset: { width: 6, height: 0 }, elevation: 16 },
   top: { height: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 },
   back: { height: 44, flexDirection: 'row', alignItems: 'center' },
