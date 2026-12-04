@@ -159,7 +159,8 @@ function StartSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   };
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+    // above the bar, which it covers while open
+    <View style={[StyleSheet.absoluteFill, { zIndex: 40, elevation: 20 }]} pointerEvents="box-none">
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8,10,20,0.42)', opacity: v }]}>
         <Pressable testID="sheet-scrim" accessibilityLabel="Close" style={{ flex: 1 }} onPress={onClose} />
       </Animated.View>
