@@ -156,7 +156,7 @@ export default function Handover() {
           onPress={ready ? confirm : undefined}
         />
       </View>
-      <Header lead="back" back="Crew room" title="Drop-off" scrollY={y} />
+      <Header lead="back" back="Crew room" title="Handover" scrollY={y} />
     </View>
   );
 }

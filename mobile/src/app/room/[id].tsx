@@ -192,7 +192,7 @@ export default function CrewRoom() {
           </>
         )}
       </View>
-      <Header lead="back" back="Crew" title={`${meta.short} crew`} titleAt={50} scrollY={y} />
+      <Header lead="back" back={meta.short} title="Crew room" scrollY={y} />
     </View>
   );
 }

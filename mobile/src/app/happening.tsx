@@ -109,7 +109,7 @@ function CrewHappening({ id }: { id: string }) {
         </View>
         <Text style={styles.fine}>Money sits with a payment partner, never with Enough.</Text>
       </View>
-      <Header lead="back" back="Plan" still />
+      <Header lead="back" back={meta.short} title="It’s happening" still />
     </View>
   );
 }
@@ -150,7 +150,7 @@ function JoinHappening() {
         <View style={[styles.dockDark, { paddingBottom: insets.bottom + 14 }]}>
           <Btn label="Open the plan" palette={night} onPress={() => router.replace({ pathname: '/plan/[slug]', params: { slug } })} />
         </View>
-        <Header lead="back" back="Plan" still />
+        <Header lead="back" back={slug === 'veg-box-our-street' ? 'Veg box' : 'Trims'} title="It’s happening" still />
       </View>
     );
   }
@@ -219,7 +219,7 @@ function JoinHappening() {
         <Text style={styles.fine}>Confirm by {fmtShortDate(agg.offer!.closesAt)}, 6 pm</Text>
       </View>
 
-      <Header lead="back" back="Plan" still />
+      <Header lead="back" back={slug === 'veg-box-our-street' ? 'Veg box' : 'Trims'} title="It’s happening" still />
     </View>
   );
 }

@@ -150,10 +150,17 @@ function MenuPage({ page, prev, go, pop, nav }: PageProps) {
             </View>
           </Pressable>
           <Group>
-            <Row icon="users" label="View profile" sub="What neighbours see" onPress={() => go({ k: 'profile' })} />
+            <Row icon="users" label="View profile" sub="South London · since Oct" onPress={() => go({ k: 'profile' })} />
           </Group>
           <Group>
-            <Row testID="menu-plans" icon="cal" label="Your plans" sub={`${all.filter((p) => p.mode === 'join').length + 2} open · Sunday trims`} onPress={() => go({ k: 'plans' })} />
+            <Row
+              testID="menu-plans"
+              icon="cal"
+              label="Your plans"
+              sub={`${all.filter((p) => p.mode === 'join').length + 2} open · Sunday trims`}
+              right={String(all.filter((p) => p.mode === 'join').length + 2)}
+              onPress={() => go({ k: 'plans' })}
+            />
             <Row
               testID="menu-crews"
               icon="swap"

@@ -77,9 +77,11 @@ export function Header({ scrollY, lead, back = 'Back', title, titleAt = 0, still
             </Pressable>
           ) : (
             <Pressable accessibilityRole="button" accessibilityLabel={`Back to ${back}`} onPress={goBack} style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}>
-              <View style={{ marginLeft: -6 }}>
-                <Icon name="back" size={26} color={still ? '#8C9BFF' : c.aci} />
-              </View>
+              {back === 'Cancel' ? null : (
+                <View style={{ marginLeft: -6 }}>
+                  <Icon name="back" size={26} color={still ? '#8C9BFF' : c.aci} />
+                </View>
+              )}
               <Text numberOfLines={1} style={{ color: still ? '#8C9BFF' : c.aci, fontSize: 17, maxWidth: 110 }}>
                 {back}
               </Text>

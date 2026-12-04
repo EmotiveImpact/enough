@@ -8,7 +8,7 @@ const at = (day: number, h: number, mi = 0) => new Date(Date.UTC(2026, 11, day, 
 
 export type Person = { name: string; full: string; face?: string; has: string; vouches: number };
 export const PEOPLE: Record<string, Person> = {
-  you: { name: 'You', full: 'Edem', has: 'has a garage', vouches: 3 },
+  you: { name: 'You', full: 'Edem', has: 'has a garage', vouches: 23 },
   grace: { name: 'Grace', full: 'Grace Okafor', face: 'grace', has: 'organises the drive', vouches: 14 },
   tunde: { name: 'Tunde', full: 'Tunde Bello', face: 'tunde', has: 'has a van', vouches: 11 },
   femi: { name: 'Femi', full: 'Femi Adeyemi', face: 'femi', has: 'runs the coat drive', vouches: 9 },

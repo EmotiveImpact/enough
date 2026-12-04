@@ -263,7 +263,7 @@ export default function Start() {
       <View style={[styles.dock, { paddingBottom: insets.bottom + 14, backgroundColor: c.cv }]}>
         <Btn label={label} onPress={save} />
       </View>
-      <Header lead="back" back="Home" title="Start something" scrollY={y} />
+      <Header lead="back" back="Cancel" title="Start something" scrollY={y} />
     </View>
   );
 }

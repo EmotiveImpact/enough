@@ -111,7 +111,7 @@ export default function Vouch() {
       <View style={[styles.dock, { paddingBottom: insets.bottom + 14, backgroundColor: c.cv }]}>
         <Btn label={given ? `Send ${given} vouch${given === 1 ? '' : 'es'} and finish` : 'Finish without vouching'} kind={given ? 'primary' : 'ghost'} onPress={done} />
       </View>
-      <Header lead="back" back="Handover" title="Vouch" still />
+      <Header lead="back" back="Crew room" title="Vouch" still />
     </View>
   );
 }
