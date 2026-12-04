@@ -1,6 +1,6 @@
 // The answers to the open questions in docs/system.md (section 10), in one
 // place. Change a line here to change how the whole app behaves.
-// Money, ID checks and saving are pretend (in memory) in this build.
+// Money and ID checks are pretend in this build. Plans are saved on the phone (saved.ts).
 import type { Draft, Plan, PlanRules } from './match';
 
 export const RULES = {
@@ -29,6 +29,8 @@ export const RULES = {
   paidBoosts: false,
   /** Default deadline: this many hours before it starts. */
   deadlineHoursBefore: 48,
+  /** When someone drops out, the first person waiting has this long to take the place. Then it passes on. */
+  waitlistHoldHours: 2,
 } as const;
 
 export const defaultRules = (): PlanRules => ({
@@ -36,6 +38,7 @@ export const defaultRules = (): PlanRules => ({
   goAnywayHours: RULES.goAnywayHours,
   noShowFeeMinor: RULES.noShowFeeMinor,
   perSession: RULES.perSession,
+  holdHours: RULES.waitlistHoldHours,
 });
 
 /** A plan has a handover when things or help change hands between people: every crew and every offer. */

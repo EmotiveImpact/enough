@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { faces, photos } from '@/assets';
 import { fmtTime, fmtWeekday, money, word } from '@/lib/demo';
 import { ROLE, metaFor, person, rolesFor, spanWords, lifeWords, priceWords } from '@/lib/crews';
-import { YOU, planStatus, type Plan, type Role } from '@/lib/match';
+import { YOU, heldFor, planStatus, qtyWords, type Plan, type Role } from '@/lib/match';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/theme';
 import { Icon } from './Icon';
@@ -22,6 +22,8 @@ type Props = {
   title: string;
   line1: string;
   line2: string;
+  /** "40 boxes", "3 trims each". */
+  qty?: string;
   price: string;
   row: SlotRow;
   filled: number;
@@ -37,7 +39,7 @@ type Props = {
   testID?: string;
 };
 
-export function PlanCard({ thumb, title, line1, line2, price, row, filled, total, tag, ok, foot, accent, mode, closes, onPress, testID }: Props) {
+export function PlanCard({ thumb, title, line1, line2, qty, price, row, filled, total, tag, ok, foot, accent, mode, closes, onPress, testID }: Props) {
   const { c } = useTheme();
   return (
     <Pressable testID={testID} onPress={onPress} style={({ pressed }) => pressed && { opacity: 0.9 }}>
@@ -64,6 +66,12 @@ export function PlanCard({ thumb, title, line1, line2, price, row, filled, total
             <Text numberOfLines={1} style={[styles.pl, { color: c.mu }]}>
               {line2}
             </Text>
+            {qty ? (
+              <View style={styles.qty}>
+                <Icon name="box" size={13} color={c.ink} />
+                <Text testID="card-qty" numberOfLines={1} style={{ color: c.ink, fontSize: 13.5, fontWeight: '700', flexShrink: 1 }}>{qty}</Text>
+              </View>
+            ) : null}
           </View>
           <View style={[styles.price, { backgroundColor: c.cv }]}>
             <Text style={{ color: c.ink, fontSize: 15, fontWeight: '700' }}>{price}</Text>
@@ -134,6 +142,7 @@ const styles = StyleSheet.create({
   price: { alignSelf: 'flex-start', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 7 },
   mid: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 16 },
   foot: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
+  qty: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 },
   seat: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
 });
 
@@ -145,6 +154,8 @@ export function StoreCard({ plan }: { plan: Plan }) {
   const fits = rolesFor(me.haves);
   const owner = person(plan.ownerId);
   const youIn = plan.slots.some((s) => s.filledBy.includes(YOU));
+  const held = !!heldFor(plan, YOU);
+  const qty = qtyWords(plan.qty);
   const missing = st.missing.map((m) => m.role);
   const fitsYou = !youIn && !st.closed && missing.some((r) => fits.has(r));
   const life = lifeWords(plan, now);
@@ -161,13 +172,14 @@ export function StoreCard({ plan }: { plan: Plan }) {
         title={plan.title}
         line1={plan.ownerId === YOU ? 'Started by you' : owner.full}
         line2={`${spanWords(plan)} · ${plan.area}`}
+        qty={qty}
         price={priceWords(plan)}
         row={{ kind: 'faces', ks: [], you: ids.includes(YOU), more: ids.filter((x) => x !== YOU).length || undefined }}
         filled={st.filled}
         total={st.total}
         ok={st.happening}
         tag={st.happening || st.closed ? life.tag : `Needs ${word(st.left)} more`}
-        foot={plan.ownerId === YOU && st.life === 'short' ? 'Your call: go anyway?' : ids.includes(YOU) ? 'You’re in' : plan.verb === 'got' ? 'Offer' : plan.weekly ? 'Every week' : 'Join plan'}
+        foot={plan.ownerId === YOU && st.life === 'short' ? 'Your call: go anyway?' : held ? 'A spot is held for you' : ids.includes(YOU) ? 'You’re in' : plan.verb === 'got' ? 'Offer' : plan.weekly ? 'Every week' : 'Join plan'}
         mode="join"
         closes={closes}
         onPress={go}
@@ -185,6 +197,7 @@ export function StoreCard({ plan }: { plan: Plan }) {
       title={plan.title}
       line1={`${owner.name === 'You' ? 'You' : owner.full} · started it`}
       line2={`${spanWords(plan)}${plan.place ? ` · ${plan.place}` : ''}`}
+      qty={qty}
       price={priceWords(plan)}
       row={{ kind: 'roles', seats }}
       filled={st.filled}

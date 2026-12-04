@@ -74,6 +74,13 @@ Bugs found while running the app in Expo Go from the dev server (`npx expo start
 - **Fix:** Join plans say "You’re in."; "one more joins"; after go anyway the header says "Going ahead with fewer".
 - **Commit:** def41b1
 
+## 10. The amount was cut off on plan cards
+
+- **Error:** none logged. In the CI screenshots (run 47398378264) the cards read "Sun 13 Dec · 3 car…" and "Sun 13 Dec · 2 loav…".
+- **Cause:** the new quantity was added to the end of the card's second line, which is one line long. A long title leaves it little room.
+- **Fix:** the card shows the amount on its own line with a box icon ("3 carols each"). The second line keeps the date and the place.
+- **Commit:** see PR #8
+
 ## Notes, not bugs
 
 - `expo start` rewrote `tsconfig.json`: it dropped `.expo/types` from `include`. The change was reverted and never committed.

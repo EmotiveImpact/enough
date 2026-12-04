@@ -13,7 +13,7 @@ import { faces, photos } from '@/assets';
 import { dayNum, fmtShortDate, fmtTime, fmtWeekday, word } from '@/lib/demo';
 import { ROLE, exchangeWords, lifeWords, metaFor, person, priceWords, rolesFor, spanWords, takeWords } from '@/lib/crews';
 import { needsId } from '@/lib/rules';
-import { YOU, exchangeOf, labelOf, waitingIn, type Role } from '@/lib/match';
+import { YOU, exchangeOf, labelOf, qtyWords, waitingIn, type Role } from '@/lib/match';
 import { useCrew, useStore } from '@/lib/store';
 import { useTheme } from '@/theme';
 
@@ -45,7 +45,8 @@ function CrewBody({ crew }: { crew: CrewView }) {
   const store = useStore();
   const y = useRef(new Animated.Value(0)).current;
   const [msg, setMsg] = useState<string | null>(null);
-  const { plan, status: st, mine, can } = crew;
+  const { plan, status: st, mine, held, can } = crew;
+  const heldUntil = held ? fmtTime(held.until) : '';
   const meta = metaFor(plan);
   const owner = person(plan.ownerId);
   const fits = rolesFor(store.me.haves);
@@ -227,7 +228,13 @@ function CrewBody({ crew }: { crew: CrewView }) {
             <Say size={26} style={{ marginTop: 22 }}>
               {owner.face ? <Face k={owner.face} /> : null}
               <B>{owner.name}</B> {owns ? 'need' : 'needs'} <Pic k={meta.thumb} />
-              <B>{`${plan.what.replace(/^to /, 'to ')}`}</B> on <Tile icon="cal" />
+              <B>{`${plan.what.replace(/^to /, 'to ')}${plan.qty ? ',' : ''}`}</B>
+              {plan.qty ? (
+                <>
+                  {' '}<Tile icon="box" />
+                  <B>{`${qtyWords(plan.qty)},`}</B>
+                </>
+              ) : null} on <Tile icon="cal" />
               <B>{fmtShortDate(plan.span.from)}</B> at <Tile icon="pin" />
               <B>{`${plan.place ?? plan.area}.`}</B> It gives <Tile icon={ex.type === 'swap' || ex.type === 'mix' ? 'swap' : ex.type === 'free' ? 'heart' : 'gbp'} />
               <B>{`${exWords.replace(/^Pays /, '').toLowerCase()}.`}</B>
@@ -251,7 +258,13 @@ function CrewBody({ crew }: { crew: CrewView }) {
             <Say size={26} style={{ marginTop: 22 }}>
               {owner.face ? <Face k={owner.face} /> : null}
               <B>{owner.name}</B> {plan.verb === 'got' ? (owns ? 'have got' : 'has got') : owns ? 'want' : 'wants'} <Pic k={meta.thumb} />
-              <B>{(plan.what ?? plan.title).replace(/^./, (x) => x.toLowerCase())}</B> {plan.weekly ? 'every' : 'on'} <Tile icon="cal" />
+              <B>{`${(plan.what ?? plan.title).replace(/^./, (x) => x.toLowerCase())}${plan.qty ? ',' : ''}`}</B>
+              {plan.qty ? (
+                <>
+                  {' '}<Tile icon="box" />
+                  <B>{`${qtyWords(plan.qty)},`}</B>
+                </>
+              ) : null} {plan.weekly ? 'every' : 'on'} <Tile icon="cal" />
               <B>{plan.weekly ? fmtWeekday(plan.span.from) : fmtShortDate(plan.span.from)}</B> at <Tile icon="pin" />
               <B>{plan.place ?? plan.area}</B> for <Tile icon={ex.type === 'swap' || ex.type === 'mix' ? 'swap' : ex.type === 'free' ? 'heart' : 'gbp'} />
               <B>{exWords.toLowerCase()}</B>{plan.verb === 'got' ? '.' : <> if <B>{String(st.total)}</B> join.</>}
@@ -320,6 +333,8 @@ function CrewBody({ crew }: { crew: CrewView }) {
             <ReasonBox copy={{ tone: 'off', t: 'It didn’t fill. Nobody paid.', s: 'Every hold was dropped. Start it again with new terms any time.' }} />
           ) : st.life === 'cancelled' ? (
             <ReasonBox copy={{ tone: 'off', t: 'Called off. Nobody paid.', s: 'Everyone in was told why.' }} />
+          ) : held ? (
+            <ReasonBox copy={{ tone: 'ok', t: `Your spot is held until ${heldUntil}.`, s: 'Someone dropped out and you were first in line. Take it by then, or it goes to the next person waiting.' }} />
           ) : st.happening ? (
             <ReasonBox copy={{ tone: 'ok', t: plan.events?.some((e) => e.kind === 'go anyway') ? 'It’s happening, with fewer people.' : isJoin ? 'It’s happening. Enough are in.' : 'It’s happening. Every job is taken.', s: isJoin ? 'Next: each person confirms. Late joiners can come in up to the max.' : 'Next: say you’re in, book the handover, then vouch.' }} />
           ) : waiting ? (
@@ -357,6 +372,11 @@ function CrewBody({ crew }: { crew: CrewView }) {
         <LinearGradient colors={[alpha(c.cv, 0), c.cv]} style={styles.dockFade} pointerEvents="none" />
         {st.closed ? (
           <Btn label={st.life === 'failed' && owns ? 'Start it again' : 'Back to plans'} kind={st.life === 'failed' && owns ? 'dark' : 'ghost'} onPress={() => (st.life === 'failed' && owns ? router.replace({ pathname: '/start', params: { verb: plan.verb ?? 'want', q: plan.what ?? plan.title } }) : router.replace('/'))} />
+        ) : held ? (
+          <>
+            <Btn label="Take my spot" onPress={() => say(store.acceptHold(plan.id), 'The time ran out. It went to the next person.')} />
+            <Btn label="Pass it on" kind="ghost" onPress={() => store.leave(plan.id)} />
+          </>
         ) : waiting ? (
           <Btn label="Leave the waitlist" kind="ghost" onPress={() => store.leave(plan.id)} />
         ) : st.happening && mine ? (
@@ -384,7 +404,7 @@ function CrewBody({ crew }: { crew: CrewView }) {
             </View>
           </View>
         )}
-        {!mine && !waiting && !full && !st.closed && reason && reason.code !== 'OK' ? (
+        {held ? null : !mine && !waiting && !full && !st.closed && reason && reason.code !== 'OK' ? (
           <Text style={{ color: c.wni, fontSize: 13, textAlign: 'center', marginTop: 8 }}>{takeWords(reason)}</Text>
         ) : !mine && !st.happening && !isJoin && plan.ownerId !== YOU ? (
           <Btn label={`Ask ${owner.name}`} kind="ghost" onPress={room} />

@@ -328,8 +328,20 @@ export type PlanRules = {
   noShowFeeMinor: number;
   /** Weekly plans pay per session. */
   perSession: boolean;
+  /** Hours the first person waiting has to take a place that opens. Then it passes on. */
+  holdHours?: number;
 };
-const DEFAULT_RULES: PlanRules = { goAnyway: true, goAnywayHours: 24, noShowFeeMinor: 0, perSession: true };
+// The same numbers as RULES in rules.ts, for plans saved without their own rules.
+// match.ts stays import-free so the tests run on plain Node; plan.test.ts checks the two agree.
+const DEFAULT_RULES: PlanRules = { goAnyway: true, goAnywayHours: 24, noShowFeeMinor: 0, perSession: true, holdHours: 2 };
+
+/** How many of a thing: "40 boxes" in total, or "3 trims" each. */
+export type Quantity = { n: number; unit: string; each: boolean };
+export const MAX_QTY = 9999;
+export const qtyWords = (q?: Quantity) => (q ? `${q.n} ${q.unit}${q.each ? ' each' : ''}` : '');
+
+/** A place kept for someone off the waitlist until `until`. */
+export type Hold = { personId: string; until: string };
 
 export type Span = { from: string; to: string };
 /** Old single price for the whole plan. Kept for plans without an exchange per slot. */
@@ -348,6 +360,8 @@ export type PlanSlot = {
   exchange?: Exchange;
   filledBy: string[];
   waitlist?: string[];
+  /** Places kept for people off the waitlist. They count as taken until they say yes or the time runs out. */
+  holds?: Hold[];
 };
 export type PlanEvent = { at: string; kind: string; by?: string; to?: Stage | End };
 export type Plan = {
@@ -369,6 +383,8 @@ export type Plan = {
   weekly?: boolean;
   pay: Pay;
   deadline: string;
+  /** Optional: how many of the thing. */
+  qty?: Quantity;
   slots: PlanSlot[];
   stage: Stage | End;
   rules?: PlanRules;
@@ -415,7 +431,7 @@ export type PlanStatus = {
 const isEnd = (s: Plan['stage']): s is End => s === 'failed' || s === 'cancelled';
 const cap = (s: PlanSlot) => Math.max(s.max ?? s.need, s.need);
 const isMet = (s: PlanSlot) => s.filledBy.length >= s.need;
-const hasRoom = (s: PlanSlot) => s.filledBy.length < cap(s);
+export const hasRoom = (s: PlanSlot) => s.filledBy.length + (s.holds?.length ?? 0) < cap(s);
 const required = (s: PlanSlot) => s.required !== false;
 export const labelOf = (s: PlanSlot) => s.label ?? s.role;
 export const rulesOf = (p: Plan): PlanRules => ({ ...DEFAULT_RULES, ...p.rules });
@@ -464,6 +480,14 @@ export function planStatus(plan: Plan, nowMs: number): PlanStatus {
 /** Where a person sits in a plan, if anywhere. */
 export const slotOf = (plan: Plan, personId: string) => plan.slots.find((s) => s.filledBy.includes(personId));
 export const waitingIn = (plan: Plan, personId: string) => plan.slots.find((s) => s.waitlist?.includes(personId));
+/** A place kept for you off the waitlist, if any. */
+export function heldFor(plan: Plan, personId: string): { slot: PlanSlot; hold: Hold } | undefined {
+  for (const slot of plan.slots) {
+    const hold = slot.holds?.find((h) => h.personId === personId);
+    if (hold) return { slot, hold };
+  }
+  return undefined;
+}
 
 /** Would these terms get the slot? Does not change the plan. */
 export function checkTake(plan: Plan, ask: Ask, nowMs: number): PlanReason {
@@ -518,7 +542,7 @@ export function takeSlot(plan: Plan, ask: Ask, nowMs: number): { plan: Plan; rea
 
 /** No room left: wait in line. You get the next place that opens, first come first served. */
 export function joinWaitlist(plan: Plan, personId: string, role: Role, nowMs: number): Plan | null {
-  if (slotOf(plan, personId) || waitingIn(plan, personId) || planStatus(plan, nowMs).closed) return null;
+  if (slotOf(plan, personId) || waitingIn(plan, personId) || heldFor(plan, personId) || planStatus(plan, nowMs).closed) return null;
   const slot = plan.slots.find((s) => s.role === role && !hasRoom(s));
   if (!slot) return null;
   const next = clone(plan);
@@ -528,11 +552,57 @@ export function joinWaitlist(plan: Plan, personId: string, role: Role, nowMs: nu
   return next;
 }
 
+/** Keep each free place for the next person waiting, for `holdHours`. Changes `slot` in place. */
+function offerNext(plan: Plan, slot: PlanSlot, nowMs: number) {
+  const until = new Date(nowMs + (rulesOf(plan).holdHours ?? 2) * 3600e3).toISOString();
+  while (slot.waitlist?.length && hasRoom(slot)) {
+    const first = slot.waitlist[0];
+    slot.waitlist = slot.waitlist.slice(1);
+    slot.holds = [...(slot.holds ?? []), { personId: first, until }];
+    log(plan, nowMs, 'spot held', first);
+  }
+}
+
 /**
- * Leave, or drop out. Free while filling. After it is happening, the first
- * person on the waitlist takes the place. If that leaves it under the
- * minimum, it goes back to filling until the deadline.
- * shortcut: the waitlisted person moves in at once; the 2-hour "say yes" window needs a server clock.
+ * Holds whose time ran out pass to the next person waiting. Run it with the
+ * clock before reading or changing a plan. Returns the same plan when nothing lapsed.
+ * The next person gets a full hold from now, so nobody's time runs out before they hear.
+ */
+export function settleHolds(plan: Plan, nowMs: number): Plan {
+  if (!plan.slots.some((s) => s.holds?.some((h) => Date.parse(h.until) <= nowMs))) return plan;
+  const next = clone(plan);
+  for (const slot of next.slots) {
+    const lapsed = (slot.holds ?? []).filter((h) => Date.parse(h.until) <= nowMs);
+    if (!lapsed.length) continue;
+    slot.holds = slot.holds!.filter((h) => !lapsed.includes(h));
+    lapsed.forEach((h) => log(next, nowMs, 'hold lapsed', h.personId));
+    if (!isEnd(next.stage)) offerNext(next, slot, nowMs);
+  }
+  return next;
+}
+
+/** Say yes to a place kept for you. Null when there is none, or its time ran out. */
+export function acceptHold(plan: Plan, personId: string, nowMs: number): Plan | null {
+  const h = heldFor(plan, personId);
+  if (!h || Date.parse(h.hold.until) <= nowMs || isEnd(plan.stage)) return null;
+  const next = clone(plan);
+  const slot = next.slots.find((s) => s.id === h.slot.id)!;
+  slot.holds = slot.holds!.filter((x) => x.personId !== personId);
+  slot.filledBy.push(personId);
+  log(next, nowMs, 'took held spot', personId);
+  if (next.stage === 'open' && planStatus(next, nowMs).life === 'happening') {
+    next.stage = 'happening';
+    log(next, nowMs, 'threshold met', undefined, 'happening');
+  }
+  return next;
+}
+
+/**
+ * Leave, or drop out. Free while filling. When a place opens, the first
+ * person on the waitlist has it kept for them for `holdHours` (rules.ts) to
+ * say yes; if they don't, it passes on. Saying no to a held place passes it
+ * on at once. If a drop-out leaves it under the minimum, it goes back to
+ * filling until the deadline.
  */
 export function leaveSlot(plan: Plan, personId: string, nowMs = 0): Plan {
   const next = clone(plan);
@@ -541,17 +611,19 @@ export function leaveSlot(plan: Plan, personId: string, nowMs = 0): Plan {
     waiting.waitlist = waiting.waitlist!.filter((p) => p !== personId);
     return next;
   }
+  const held = next.slots.find((s) => s.holds?.some((h) => h.personId === personId));
+  if (held) {
+    held.holds = held.holds!.filter((h) => h.personId !== personId);
+    log(next, nowMs, 'passed on held spot', personId);
+    offerNext(next, held, nowMs);
+    return next;
+  }
   if (!(plan.stage === 'open' || plan.stage === 'happening' || plan.stage === 'confirmed')) return plan;
   const slot = next.slots.find((s) => s.filledBy.includes(personId));
   if (!slot) return plan;
   slot.filledBy = slot.filledBy.filter((p) => p !== personId);
   log(next, nowMs, plan.stage === 'open' ? 'leave' : 'drop out', personId);
-  const first = slot.waitlist?.[0];
-  if (first) {
-    slot.waitlist = slot.waitlist!.slice(1);
-    slot.filledBy.push(first);
-    log(next, nowMs, 'from waitlist', first);
-  }
+  offerNext(next, slot, nowMs);
   if (next.stage !== 'open' && next.slots.some((s) => required(s) && !isMet(s))) {
     next.stage = 'open';
     log(next, nowMs, 'under the minimum', undefined, 'open');
@@ -632,6 +704,8 @@ export type Draft = {
   rules: PlanRules;
   /** want: you count as the first one in. */
   youIn: boolean;
+  /** Optional: how many of the thing. Left out when skipped. */
+  qty?: Quantity;
 };
 
 /** A guess at a kind from free text, for the icon. Blank is fine: it falls back to Helper. */
@@ -659,6 +733,10 @@ export function checkDraft(d: Draft, nowMs: number): string | null {
   if (Date.parse(d.deadline) <= nowMs) return 'The deadline has to be in the future.';
   if (d.exchange.amountMinor < 0 || (d.exchange.totalMinor ?? 0) < 0) return 'Money can’t be under £0.';
   if (d.verb === 'need' && d.jobs.some((j) => !cleanWhat(j))) return 'Give every job a name.';
+  if (d.qty) {
+    if (!Number.isInteger(d.qty.n) || d.qty.n < 1 || d.qty.n > MAX_QTY) return `Say how many, from 1 to ${MAX_QTY}.`;
+    if (!cleanWhat(d.qty.unit)) return 'Say what you are counting, like boxes.';
+  }
   return null;
 }
 
@@ -687,6 +765,7 @@ export function buildPlan(id: string, d: Draft, ownerId: string, area: string, n
     span: clone(d.span), weekly: d.weekly,
     pay: { priceMinor: ex.type === 'split' ? shareAt(ex.totalMinor ?? 0, Math.max(d.min, 1)) : ex.amountMinor, swap },
     deadline: d.deadline, slots, stage: 'open', rules: clone(d.rules), extended: 0, events: [],
+    ...(d.qty ? { qty: { n: d.qty.n, unit: cleanWhat(d.qty.unit).toLowerCase(), each: d.qty.each } } : {}),
   };
   log(plan, nowMs, 'published', ownerId, 'open');
   return plan;
