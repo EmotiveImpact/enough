@@ -24,6 +24,28 @@ To run it, open `index.html` in a browser, or serve the folder with `python3 -m 
 
 The production build (Next.js, TypeScript, IndexedDB, with tests) will follow the build brief.
 
+## Phone app (Expo)
+
+`mobile/` is an Expo app (SDK 58, Expo Router) with the same screens and the same matching rules, ported to `mobile/src/lib/match.ts`. Plans live in memory for now; `mobile/src/lib/store.tsx` is the one place to swap in a database later.
+
+```bash
+cd mobile
+npm install
+npx expo start        # scan the QR code with Expo Go on your phone
+npm test              # matching rules
+npx tsc --noEmit      # typecheck
+```
+
+Cloud builds use EAS: `npx eas-cli@latest build --profile preview` (needs an Expo account). Every push to `mobile/` also runs `.github/workflows/mobile.yml`, which installs, tests, bundles for iOS and web, and saves screenshots of each screen.
+
+## Open questions
+
+[`docs/questions.md`](docs/questions.md) lists every open question, the default the app uses today, and who decides.
+
+## Built with Kiro
+
+[`.kiro/`](.kiro) holds the steering (product, tech, structure, design rules), the open-plans spec (requirements, design, tasks) and the hooks used to build the app with Kiro.
+
 ## Licence
 
 MIT. See [LICENSE](LICENSE).

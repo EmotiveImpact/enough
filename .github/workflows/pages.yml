@@ -1,0 +1,46 @@
+name: web preview
+
+# Builds the Expo app for the web and publishes it to the gh-pages branch,
+# served by GitHub Pages at https://emotiveimpact.github.io/enough/ (demo data only).
+
+on:
+  push:
+    branches: [expo-app]
+    paths: ['mobile/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install
+        run: npm install --no-audit --no-fund
+      - name: Serve from /enough/
+        run: node -e "const f='app.json',j=require('./'+f);j.expo.experiments={...j.expo.experiments,baseUrl:'/enough'};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+      - name: Bundle for web
+        run: npx expo export --platform web --output-dir dist
+      - name: Deep links and no Jekyll
+        run: |
+          cp dist/index.html dist/404.html
+          touch dist/.nojekyll
+      - uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: mobile/dist
+          publish_branch: gh-pages
+          force_orphan: true
