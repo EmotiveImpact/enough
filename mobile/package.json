@@ -9,7 +9,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --experimental-strip-types src/lib/match.test.ts",
+    "test": "node --test --experimental-strip-types src/lib/match.test.ts src/lib/plan.test.ts",
     "shots": "node scripts/shots.mjs"
   },
   "dependencies": {

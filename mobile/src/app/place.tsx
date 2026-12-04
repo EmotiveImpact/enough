@@ -31,7 +31,7 @@ export default function Place() {
         <View style={{ marginTop: 20 }}>
           <Btn label="Open the plan" onPress={() => router.replace({ pathname: '/plan/[slug]', params: { slug } })} />
         </View>
-        <Header lead="back" />
+        <Header lead="back" back="Plan" title="Your place" />
       </View>
     );
   }
@@ -93,7 +93,7 @@ export default function Place() {
           }}
         />
       </View>
-      <Header lead="back" />
+      <Header lead="back" back="Plan" title="Your place" />
     </View>
   );
 }

@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { MenuProvider } from '@/components/Menu';
 import { StoreProvider } from '@/lib/store';
 import { ThemeProvider, useTheme } from '@/theme';
 
@@ -13,7 +14,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ThemeProvider>
         <StoreProvider>
-          <Nav />
+          <MenuProvider>
+            <Nav />
+          </MenuProvider>
         </StoreProvider>
       </ThemeProvider>
     </SafeAreaProvider>

@@ -94,7 +94,7 @@ export function Faces({ ks, size = 32, more, you, ring }: { ks: string[]; size?:
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
       {ks.map((k, i) => dot(i, <Image source={faces[k]} style={{ width: '100%', height: '100%' }} contentFit="cover" />))}
       {more ? dot(ks.length, <Text style={{ fontSize: size * 0.36, fontWeight: '700', color: c.mu }}>+{more}</Text>) : null}
-      {you ? dot(ks.length + 1, <Text style={{ fontSize: size * 0.32, fontWeight: '800', color: '#fff' }}>You</Text>, c.ac) : null}
+      {you ? dot(ks.length + (more ? 1 : 0), <Text style={{ fontSize: size * 0.32, fontWeight: '800', color: '#fff' }}>You</Text>, c.ac) : null}
     </View>
   );
 }
@@ -162,3 +162,40 @@ const styles = StyleSheet.create({
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 30, paddingHorizontal: 11, borderRadius: 15, alignSelf: 'flex-start' },
   pillDot: { width: 7, height: 7, borderRadius: 4 },
 });
+
+const STEP_WORDS = ['I’m in', 'Happening', 'Confirm', 'Handover', 'Vouch'];
+
+/** The shared steps, the same in both modes. `at` is the step you are on (0 to 4). */
+export function Steps({ at, palette, style }: { at: number; palette?: Palette; style?: ViewStyle }) {
+  const { c: themed } = useTheme();
+  const c = palette ?? themed;
+  return (
+    <View style={[{ flexDirection: 'row', alignItems: 'flex-start' }, style]}>
+      {STEP_WORDS.map((w, i) => {
+        const done = i < at;
+        const now = i === at;
+        return (
+          <View key={w} style={{ flex: 1, alignItems: 'center' }}>
+            {/* the line runs right, under the next circle, which is drawn later and so sits on top */}
+            {i < STEP_WORDS.length - 1 ? <View style={{ position: 'absolute', top: 10, left: '50%', right: '-50%', height: 2, backgroundColor: i < at ? c.ok : c.ln }} /> : null}
+            <View
+              style={{
+                width: 22,
+                height: 22,
+                borderRadius: 11,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: done ? c.ok : c.sf,
+                borderWidth: 2,
+                borderColor: done ? c.ok : now ? c.ac : c.ln,
+              }}
+            >
+              {done ? <Icon name="check" size={14} color="#fff" /> : now ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.ac }} /> : null}
+            </View>
+            <Text style={{ color: now ? c.ink : c.mu, fontSize: 11.5, fontWeight: now ? '800' : '600', marginTop: 6 }}>{w}</Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
