@@ -10,8 +10,9 @@ import { B, Cal, Face, Pic, Say, Stack, Tile } from '@/components/Sentence';
 import { Btn, Faces } from '@/components/ui';
 import { faceFor, photos } from '@/assets';
 import { META, daysFromNow, dayNum, fmtLongDate, fmtShortDate, fmtTime, fmtWeekday, money, slotById, winById, winLong, word } from '@/lib/demo';
+import { metaFor, person } from '@/lib/crews';
 import { YOU } from '@/lib/match';
-import { usePlan, useStore } from '@/lib/store';
+import { useCrew, usePlan, useStore } from '@/lib/store';
 import { light, night } from '@/theme';
 
 // The moment a plan gets enough people. Always dark, so it feels like an event.
@@ -43,7 +44,81 @@ const IconBox = ({ name }: { name: IconName }) => (
   </View>
 );
 
+// The same moment for a crew: every role is filled.
+function CrewHappening({ id }: { id: string }) {
+  const crew = useCrew(id);
+  const insets = useSafeAreaInsets();
+  const top = useHeaderSpace();
+  if (!crew) return null;
+  const { plan, status } = crew;
+  const meta = metaFor(plan);
+  const owner = person(plan.ownerId);
+  const people = plan.slots.flatMap((s) => s.filledBy);
+  const faceKs = people.filter((p) => p !== YOU).map((p) => person(p).face).filter((k): k is string => !!k);
+  const from = plan.span.from;
+  return (
+    <View style={{ flex: 1, backgroundColor: night.cv }}>
+      <View style={{ paddingTop: top, paddingHorizontal: 16 }}>
+        <View style={styles.hcard}>
+          <Image source={photos[meta.hero]} style={StyleSheet.absoluteFill} contentFit="cover" />
+          <LinearGradient
+            colors={['rgba(8,9,12,0.25)', 'rgba(8,9,12,0)', 'rgba(8,9,12,0.15)', 'rgba(8,9,12,0.9)']}
+            locations={[0, 0.34, 0.55, 1]}
+            style={StyleSheet.absoluteFill}
+          />
+          <View style={styles.hpill}>
+            <View style={styles.hdot} />
+            <Text style={{ color: '#A6EBC6', fontSize: 13, fontWeight: '700' }}>Every role filled</Text>
+          </View>
+          <View style={styles.hfoot}>
+            <Faces ks={faceKs} size={32} you={people.includes(YOU)} ring="#15161B" />
+            <View>
+              <Text style={{ color: '#fff', fontSize: 17, fontWeight: '800' }}>
+                {status.filled} of {status.total} roles
+              </Text>
+              <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: 13, marginTop: 2 }}>{plan.slots.map((s) => s.role).join(' · ')}</Text>
+            </View>
+          </View>
+        </View>
+
+        <Say size={25} palette={night} style={{ marginTop: 18, marginHorizontal: 4 }}>
+          It’s happening. {owner.face ? <Face k={owner.face} /> : null}
+          <B>{plan.ownerId === YOU ? 'Your plan' : `${owner.name}’s ${meta.short.toLowerCase()}`}</B> has its crew. It starts <Cal month={MONTHS[new Date(from).getUTCMonth()]} day={dayNum(from)} />
+          <B>{fmtWeekday(from)}.</B>
+        </Say>
+      </View>
+
+      <View style={[styles.sheet, { paddingBottom: insets.bottom + 12 }]}>
+        <View style={styles.grab} />
+        <Row
+          left={
+            <View style={styles.cal}>
+              <Text style={styles.calTop}>{fmtWeekday(from).slice(0, 3).toUpperCase()}</Text>
+              <Text style={styles.calDay}>{dayNum(from)}</Text>
+            </View>
+          }
+          title={fmtLongDate(from)}
+          sub={`Until ${fmtShortDate(plan.span.to)}`}
+          pill={daysFromNow(from) <= 1 ? 'Tomorrow' : `In ${daysFromNow(from)} days`}
+        />
+        <Row left={<IconBox name="pin" />} title={meta.place} sub={plan.area} right={meta.distance} />
+        <Row left={<IconBox name="swap" />} title="Cash or a swap" sub="Nothing is taken until the handover" right={money(plan.pay.priceMinor)} />
+        <View style={{ marginTop: 12 }}>
+          <Btn label="Open the crew room" palette={light} onPress={() => router.replace({ pathname: '/room/[id]', params: { id } })} />
+        </View>
+        <Text style={styles.fine}>Money sits with a payment partner, never with Enough.</Text>
+      </View>
+      <Header lead="back" still />
+    </View>
+  );
+}
+
 export default function Happening() {
+  const { crew } = useLocalSearchParams<{ crew?: string }>();
+  return crew ? <CrewHappening id={String(crew)} /> : <JoinHappening />;
+}
+
+function JoinHappening() {
   const params = useLocalSearchParams<{ slug?: string }>();
   const slug = params.slug && META[params.slug] ? params.slug : 'sunday-trims-brixton';
   const plan = usePlan(slug);

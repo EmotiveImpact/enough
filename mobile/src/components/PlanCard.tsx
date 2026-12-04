@@ -1,0 +1,119 @@
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
+import { faces, photos } from '@/assets';
+import type { Role } from '@/lib/match';
+import { ROLE } from '@/lib/crews';
+import { useTheme } from '@/theme';
+import { Icon } from './Icon';
+import { Card, Faces, Segs, Tag } from './ui';
+
+// One card shell for both modes. Only the slot row changes:
+//   join: a row of faces and "7 of 8 in"
+//   crew: one seat per role and "2 of 3 roles"
+
+export type RoleSeat = { role: Role; face?: string; you?: boolean; fits?: boolean };
+export type SlotRow = { kind: 'faces'; ks: string[]; more?: number; you?: boolean } | { kind: 'roles'; seats: RoleSeat[] };
+
+type Props = {
+  thumb: string;
+  title: string;
+  line1: string;
+  line2: string;
+  price: string;
+  row: SlotRow;
+  filled: number;
+  total: number;
+  tag: string;
+  ok?: boolean;
+  foot: string;
+  onPress: () => void;
+  testID?: string;
+};
+
+export function PlanCard({ thumb, title, line1, line2, price, row, filled, total, tag, ok, foot, onPress, testID }: Props) {
+  const { c } = useTheme();
+  return (
+    <Pressable testID={testID} onPress={onPress} style={({ pressed }) => pressed && { opacity: 0.9 }}>
+      <Card style={{ marginTop: 12 }}>
+        <View style={styles.top}>
+          <Image source={photos[thumb]} style={styles.thumb} contentFit="cover" />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={[styles.tt, { color: c.ink }]} numberOfLines={3}>
+              {title}
+            </Text>
+            <Text numberOfLines={1} style={[styles.pl, { color: c.mu }]}>
+              {line1}
+            </Text>
+            <Text numberOfLines={1} style={[styles.pl, { color: c.mu }]}>
+              {line2}
+            </Text>
+          </View>
+          <View style={[styles.price, { backgroundColor: c.cv }]}>
+            <Text style={{ color: c.ink, fontSize: 15, fontWeight: '700' }}>{price}</Text>
+          </View>
+        </View>
+        <View style={styles.mid}>
+          {row.kind === 'faces' ? <Faces ks={row.ks} more={row.more} you={row.you} /> : <RoleSeats seats={row.seats} size={34} />}
+          <Tag ok={ok}>{tag}</Tag>
+        </View>
+        <Segs total={total} on={Math.min(filled, total)} ok={ok} />
+        <View style={styles.foot}>
+          <Text style={{ color: c.mu, fontSize: 14 }}>
+            <Text style={{ color: c.ink, fontWeight: '700' }}>
+              {filled} of {total}
+            </Text>{' '}
+            {row.kind === 'faces' ? 'in' : 'roles'}
+          </Text>
+          <Text style={{ color: c.mu, fontSize: 14 }}>{foot}</Text>
+        </View>
+      </Card>
+    </Pressable>
+  );
+}
+
+/** One round seat per role: a face, "You", or an empty dashed seat with the role icon. */
+export function RoleSeats({ seats, size = 34, labels }: { seats: RoleSeat[]; size?: number; labels?: boolean }) {
+  const { c } = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', gap: labels ? 10 : 6 }}>
+      {seats.map((s, i) => {
+        const open = !s.face && !s.you;
+        return (
+          <View key={s.role + i} style={{ alignItems: 'center', gap: 5 }}>
+            <View
+              style={[
+                styles.seat,
+                { width: size, height: size, borderRadius: size / 2 },
+                open
+                  ? { borderWidth: 2, borderStyle: 'dashed', borderColor: s.fits ? c.ac : c.fa, backgroundColor: s.fits ? c.so : 'transparent' }
+                  : s.you
+                    ? { backgroundColor: c.ac }
+                    : null,
+              ]}
+            >
+              {s.face ? (
+                <Image source={faces[s.face]} style={{ width: size, height: size, borderRadius: size / 2 }} contentFit="cover" />
+              ) : s.you ? (
+                <Text style={{ color: '#fff', fontSize: size * 0.3, fontWeight: '800' }}>You</Text>
+              ) : (
+                <Icon name={ROLE[s.role].icon} size={Math.round(size * 0.46)} color={s.fits ? c.aci : c.fa} />
+              )}
+            </View>
+            {labels ? <Text style={{ color: open ? c.mu : c.ink, fontSize: 12, fontWeight: '700' }}>{s.role}</Text> : null}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  top: { flexDirection: 'row', gap: 14, alignItems: 'center' },
+  thumb: { width: 74, height: 74, borderRadius: 20 },
+  tt: { fontSize: 19, fontWeight: '700', letterSpacing: -0.4 },
+  pl: { fontSize: 14, marginTop: 4 },
+  price: { alignSelf: 'flex-start', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 7 },
+  mid: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 16 },
+  foot: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
+  seat: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+});

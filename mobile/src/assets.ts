@@ -20,6 +20,7 @@ export const faces: Record<string, number> = {
   ola: require('../assets/people/ola.jpg'),
   sol: require('../assets/people/sol.jpg'),
   kemi: require('../assets/people/kemi.jpg'),
+  tunde: require('../assets/people/tunde.jpg'),
 };
 
 export const photos: Record<string, number> = {
@@ -40,6 +41,16 @@ export const photos: Record<string, number> = {
   skip1: require('../assets/photos/skip1.jpg'),
   hero_barber: require('../assets/photos/hero_barber.jpg'),
   hero_veg: require('../assets/photos/hero_veg.jpg'),
+  // crews (copied from the mockup's out/ folder; Unsplash)
+  c_garage: require('../assets/photos/c_garage.jpg'),
+  c_garage2: require('../assets/photos/c_garage2.jpg'),
+  c_hall: require('../assets/photos/c_hall.jpg'),
+  c_hands: require('../assets/photos/c_hands.jpg'),
+  c_load: require('../assets/photos/c_load.jpg'),
+  c_toys: require('../assets/photos/c_toys.jpg'),
+  c_toys2: require('../assets/photos/c_toys2.jpg'),
+  c_van: require('../assets/photos/c_van.jpg'),
+  c_vols: require('../assets/photos/c_vols.jpg'),
 };
 
 /** Face for a sample neighbour's name, if we have one. */

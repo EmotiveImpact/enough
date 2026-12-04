@@ -3,12 +3,15 @@ import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Header, useHeaderSpace } from '@/components/Header';
+import { Icon } from '@/components/Icon';
+import { PlanCard, type RoleSeat } from '@/components/PlanCard';
 import { B, Open, Pic, Say, Stack, Tile } from '@/components/Sentence';
 import { Card, Eyebrow, Faces, Segs, Tag } from '@/components/ui';
 import { faceFor, photos } from '@/assets';
 import { IDEAS, META, fmtShortDate, money, word } from '@/lib/demo';
-import { YOU } from '@/lib/match';
-import { usePlan } from '@/lib/store';
+import { HAVES, metaFor, payWords, person, rolesFor, spanWords } from '@/lib/crews';
+import { YOU, planStatus, type Plan } from '@/lib/match';
+import { usePlan, useStore } from '@/lib/store';
 import { useTheme } from '@/theme';
 
 const TRIMS = 'sunday-trims-brixton';
@@ -25,43 +28,80 @@ function facesOf(p: PlanView, max: number) {
 
 const shortOf = (p: PlanView) => Math.max(0, p.saved.minimum - p.saved.matched);
 
-function PlanCard({ p, slug, title, line1, line2, foot }: { p: PlanView; slug: string; title: string; line1: string; line2: string; foot: string }) {
-  const { c } = useTheme();
+function JoinCard({ p, slug, title, line1, line2, foot }: { p: PlanView; slug: string; title: string; line1: string; line2: string; foot: string }) {
   const s = p.saved;
-  const short = shortOf(p);
   const shown = facesOf(p, s.minimum > 12 ? 5 : 7);
   const more = s.interested - shown.length - (p.mine ? 1 : 0);
-  const tag = p.reservation ? 'You’re confirmed' : s.ready ? 'Enough match' : `Needs ${word(short)} more`;
   return (
-    <Pressable onPress={() => router.push({ pathname: '/plan/[slug]', params: { slug } })} style={({ pressed }) => pressed && { opacity: 0.9 }}>
-      <Card style={{ marginTop: 12 }}>
-        <View style={styles.top}>
-          <Image source={photos[META[slug].thumb]} style={styles.thumb} contentFit="cover" />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={[styles.tt, { color: c.ink }]}>{title}</Text>
-            <Text numberOfLines={1} style={[styles.pl, { color: c.mu }]}>{line1}</Text>
-            <Text numberOfLines={1} style={[styles.pl, { color: c.mu }]}>{line2}</Text>
-          </View>
-          <View style={[styles.price, { backgroundColor: c.cv }]}>
-            <Text style={{ color: c.ink, fontSize: 15, fontWeight: '700' }}>{money(p.agg.offer!.priceMinor)}</Text>
-          </View>
-        </View>
-        <View style={styles.mid}>
-          <Faces ks={shown} more={more > 0 ? more : undefined} you={!!p.mine} />
-          <Tag ok={s.ready || !!p.reservation}>{tag}</Tag>
-        </View>
-        <Segs total={s.minimum} on={Math.min(s.matched, s.minimum)} ok={s.ready} />
-        <View style={styles.foot}>
-          <Text style={{ color: c.mu, fontSize: 14 }}>
-            <Text style={{ color: c.ink, fontWeight: '700' }}>
-              {s.matched} of {s.minimum}
-            </Text>{' '}
-            matched
-          </Text>
-          <Text style={{ color: c.mu, fontSize: 14 }}>{foot}</Text>
-        </View>
-      </Card>
-    </Pressable>
+    <PlanCard
+      thumb={META[slug].thumb}
+      title={title}
+      line1={line1}
+      line2={line2}
+      price={money(p.agg.offer!.priceMinor)}
+      row={{ kind: 'faces', ks: shown, more: more > 0 ? more : undefined, you: !!p.mine }}
+      filled={s.matched}
+      total={s.minimum}
+      ok={s.ready || !!p.reservation}
+      tag={p.reservation ? 'You’re confirmed' : s.ready ? 'Enough match' : `Needs ${word(shortOf(p))} more`}
+      foot={foot}
+      onPress={() => router.push({ pathname: '/plan/[slug]', params: { slug } })}
+    />
+  );
+}
+
+/** A crew, or a plan you started, in the same card shell. */
+function StoreCard({ plan }: { plan: Plan }) {
+  const { now, me } = useStore();
+  const st = planStatus(plan, now);
+  const meta = metaFor(plan);
+  const fits = rolesFor(me.haves);
+  const owner = person(plan.ownerId);
+  const youIn = plan.slots.some((s) => s.filledBy.includes(YOU));
+  const missing = st.missing.map((m) => m.role);
+  const fitsYou = !youIn && missing.some((r) => fits.has(r));
+  const tag = st.happening ? 'It’s happening' : youIn ? 'You’re in' : fitsYou ? `${missing.find((r) => fits.has(r))} fits you` : `Needs a ${missing[0]}`;
+  const go = () => router.push({ pathname: '/crew/[id]', params: { id: plan.id } });
+  if (plan.mode === 'join') {
+    const ids = plan.slots[0]?.filledBy ?? [];
+    return (
+      <PlanCard
+        testID={`card-${plan.id}`}
+        thumb={meta.thumb}
+        title={plan.title}
+        line1={plan.ownerId === YOU ? 'Started by you' : owner.full}
+        line2={`${spanWords(plan)} · ${plan.area}`}
+        price={money(plan.pay.priceMinor)}
+        row={{ kind: 'faces', ks: [], you: ids.includes(YOU), more: ids.filter((x) => x !== YOU).length || undefined }}
+        filled={st.filled}
+        total={st.total}
+        ok={st.happening}
+        tag={st.happening ? 'Enough match' : `Needs ${word(st.total - st.filled)} more`}
+        foot="Join plan"
+        onPress={go}
+      />
+    );
+  }
+  const seats: RoleSeat[] = plan.slots.map((s) => {
+    const who = s.filledBy[0];
+    return { role: s.role, you: who === YOU, face: who && who !== YOU ? person(who).face : undefined, fits: !who && fits.has(s.role) };
+  });
+  return (
+    <PlanCard
+      testID={`card-${plan.id}`}
+      thumb={meta.thumb}
+      title={plan.title}
+      line1={`${owner.name === 'You' ? 'You' : owner.full} · Connector`}
+      line2={spanWords(plan)}
+      price={money(plan.pay.priceMinor)}
+      row={{ kind: 'roles', seats }}
+      filled={st.filled}
+      total={st.total}
+      ok={st.happening || youIn || fitsYou}
+      tag={tag}
+      foot={plan.pay.swap ? 'Cash or a swap' : 'Cash'}
+      onPress={go}
+    />
   );
 }
 
@@ -95,19 +135,55 @@ function IdeaCard({ idea }: { idea: (typeof IDEAS)[number] }) {
   );
 }
 
+/** The composer, folded: one sentence start per mode. */
+function Starter() {
+  const { c } = useTheme();
+  const go = (verb: string) => router.push({ pathname: '/start', params: { verb } });
+  const chip = (verb: string, label: string, sub: string, icon: 'users' | 'star' | 'home') => (
+    <Pressable
+      key={verb}
+      accessibilityRole="button"
+      onPress={() => go(verb)}
+      style={({ pressed }) => [styles.verb, { backgroundColor: c.sf, borderColor: c.ln }, pressed && { opacity: 0.85 }]}
+    >
+      <View style={[styles.verbIc, { backgroundColor: c.so }]}>
+        <Icon name={icon} size={18} color={c.aci} />
+      </View>
+      <Text style={{ color: c.ink, fontSize: 16, fontWeight: '700' }}>{label}</Text>
+      <Text style={{ color: c.mu, fontSize: 12.5, marginTop: 2 }}>{sub}</Text>
+    </Pressable>
+  );
+  return (
+    <View style={{ marginTop: 22 }}>
+      <Eyebrow>Start something</Eyebrow>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+        {chip('want', 'I want…', 'enough join', 'users')}
+        {chip('need', 'I need…', 'a crew helps', 'star')}
+        {chip('got', 'I’ve got…', 'offer it', 'home')}
+      </View>
+    </View>
+  );
+}
+
 export default function Home() {
   const { c } = useTheme();
   const top = useHeaderSpace();
   const y = useRef(new Animated.Value(0)).current;
+  const { plans, order, me, now } = useStore();
   const trims = usePlan(TRIMS);
   const veg = usePlan(VEG);
   if (!trims || !veg) return null;
 
-  const st = shortOf(trims);
-  const sv = shortOf(veg);
   const people = trims.saved.interested + veg.saved.interested;
   const firstTrim = trims.agg.windows[0];
   const vegDay = veg.agg.windows.find((w) => w.id === 'w-sat') ?? veg.agg.windows[0];
+  const all = order.map((id) => plans[id]).filter(Boolean);
+  const joins = all.filter((p) => p.mode === 'join');
+  const crews = all.filter((p) => p.mode === 'crew');
+  const toy = plans['toy-drive'];
+  const toyMissing = toy ? planStatus(toy, now).missing.map((m) => m.role) : [];
+  const fits = rolesFor(me.haves);
+  const myThing = HAVES.find((h) => me.haves.includes(h.key));
 
   return (
     <View style={{ flex: 1, backgroundColor: c.cv }}>
@@ -118,29 +194,36 @@ export default function Home() {
         contentContainerStyle={{ paddingTop: top, paddingBottom: 48 }}
       >
         <View style={{ paddingHorizontal: 20 }}>
-          <Say size={30}>
+          {/* one sentence for both modes */}
+          <Say size={29}>
             <Stack ks={['ada', 'bola', 'chen']} />
             <B>{people} neighbours</B> want <Pic k="barber3" />
-            <B>Sunday trims</B> and <Pic k="veg3" />
+            <B>trims</B> and <Pic k="veg3" />
             <B>a veg box. </B>
-            {st > 0 && sv > 0 ? (
+            {toyMissing.length ? (
               <>
-                Both need <Open />
-                <B>{word(Math.min(st, sv))} more.</B>
+                <Pic k="c_toys" />
+                <B>The toy drive</B> needs <Open />
+                <B>a {toyMissing[0]}.</B>
+                {fits.has(toyMissing[0]) && myThing ? (
+                  <>
+                    {' '}Your <Tile icon={myThing.icon} />
+                    <B>{myThing.key === 'space' ? 'garage' : myThing.label.toLowerCase()} fits.</B>
+                  </>
+                ) : null}
               </>
-            ) : st === 0 && sv === 0 ? (
-              <B>Both are happening.</B>
             ) : (
               <>
-                {st === 0 ? 'Trims are on. The box needs ' : 'The box is on. Trims need '}
-                <Open />
-                <B>{word(Math.max(st, sv))} more.</B>
+                <Pic k="c_toys" />
+                <B>The toy drive</B> has its crew.
               </>
             )}
           </Say>
 
-          <Eyebrow style={{ marginTop: 34 }}>Near you · South London</Eyebrow>
-          <PlanCard
+          <Starter />
+
+          <Eyebrow style={{ marginTop: 30 }}>Join · enough people, it happens</Eyebrow>
+          <JoinCard
             p={trims}
             slug={TRIMS}
             title="Sunday trims"
@@ -148,7 +231,7 @@ export default function Home() {
             line2={`${fmtShortDate(firstTrim.startsAt)} · 9 am – 1 pm`}
             foot={`${trims.agg.slots.length} appointments`}
           />
-          <PlanCard
+          <JoinCard
             p={veg}
             slug={VEG}
             title="A veg box"
@@ -156,6 +239,25 @@ export default function Home() {
             line2={`${fmtShortDate(vegDay.startsAt)} · Herne Hill`}
             foot="Herne Hill pickup"
           />
+          {joins.map((p) => (
+            <StoreCard key={p.id} plan={p} />
+          ))}
+
+          <Eyebrow style={{ marginTop: 30 }}>Crews · every role filled, it happens</Eyebrow>
+          {crews.map((p) => (
+            <StoreCard key={p.id} plan={p} />
+          ))}
+
+          <Pressable accessibilityRole="button" onPress={() => router.push('/got')} style={[styles.got, { borderColor: c.ln }]}>
+            <View style={[styles.gotIc, { backgroundColor: c.so }]}>
+              <Icon name="home" size={20} color={c.aci} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: c.ink, fontSize: 16, fontWeight: '700' }}>What have you got?</Text>
+              <Text style={{ color: c.mu, fontSize: 13.5, marginTop: 2 }}>A garage, a van, free days. We find crews it fits.</Text>
+            </View>
+            <Icon name="arrow" size={18} color={c.mu} />
+          </Pressable>
         </View>
 
         <Eyebrow style={{ marginTop: 30, marginBottom: 12, paddingHorizontal: 20 }}>More plans neighbours could make</Eyebrow>
@@ -164,11 +266,6 @@ export default function Home() {
             <IdeaCard key={idea.title} idea={idea} />
           ))}
         </ScrollView>
-
-        <View style={[styles.dash, { borderColor: c.ln }]}>
-          <Text style={{ color: c.mu, fontSize: 15 }}>Propose something for your street</Text>
-          <Text style={{ color: c.mu, fontSize: 13, marginTop: 2 }}>Coming in the neighbourhood pilot</Text>
-        </View>
       </Animated.ScrollView>
       <Header scrollY={y} lead="theme" darkAt={[10, 90]} />
     </View>
@@ -176,13 +273,13 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', gap: 14, alignItems: 'center' },
-  thumb: { width: 74, height: 74, borderRadius: 20 },
   tt: { fontSize: 19, fontWeight: '700', letterSpacing: -0.4 },
   pl: { fontSize: 14, marginTop: 4 },
   price: { alignSelf: 'flex-start', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 7 },
   priceOnPhoto: { position: 'absolute', top: 10, right: 10, backgroundColor: 'rgba(255,255,255,0.92)' },
   mid: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 16 },
-  foot: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
-  dash: { marginTop: 24, marginHorizontal: 20, borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 28, padding: 18 },
+  verb: { flex: 1, borderRadius: 22, borderWidth: 1, padding: 12, paddingBottom: 14 },
+  verbIc: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+  got: { marginTop: 16, borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 26, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  gotIc: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
 });

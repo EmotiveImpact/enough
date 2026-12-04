@@ -7,7 +7,8 @@ const BASE = process.env.BASE ?? 'http://127.0.0.1:8081';
 const OUT = 'shots';
 mkdirSync(OUT, { recursive: true });
 
-const browser = await chromium.launch();
+// CHANNEL=chrome uses an installed Chrome instead of Playwright's own browser.
+const browser = await chromium.launch(process.env.CHANNEL ? { channel: process.env.CHANNEL } : {});
 let errors = 0;
 
 async function scroll(page, testId, y) {
@@ -71,6 +72,66 @@ for (const scheme of ['light', 'dark']) {
     await shot('09-veg');
     await page.getByText('£12', { exact: true }).first().click();
     await shot('10-budget-sheet');
+  });
+  await step('home crews', async () => {
+    await page.goto(BASE + '/', { waitUntil: 'networkidle' });
+    await scroll(page, 'home-scroll', 1120);
+    await shot('02b-home-crews');
+  });
+  await step('composer', async () => {
+    await page.goto(BASE + '/start?verb=want', { waitUntil: 'networkidle' });
+    await shot('11-start-want');
+    await page.getByText('I want', { exact: true }).click();
+    await page.getByText('a backer', { exact: true }).click();
+    await shot('12-start-need');
+    await page.getByText('I need', { exact: true }).click();
+    await shot('13-start-got');
+    await page.getByText('I’ve got', { exact: true }).click();
+    await page.getByText('I want', { exact: true }).click();
+    await page.getByText('Find my crew', { exact: true }).click();
+    await shot('14-new-crew');
+  });
+  await step('what have you got', async () => {
+    await page.goto(BASE + '/got', { waitUntil: 'networkidle' });
+    await shot('15-got');
+    await page.locator('[data-testid="have-wheels"]').click();
+    await page.locator('[data-testid="have-tools"]').click();
+    await scroll(page, 'got-scroll', 520);
+    await shot('16-got-mix');
+  });
+  await step('crew', async () => {
+    await page.goto(BASE + '/crew/toy-drive', { waitUntil: 'networkidle' });
+    await shot('17-crew');
+    await scroll(page, 'crew-scroll', 430);
+    await shot('18-crew-scrolled');
+    await page.getByText('Take the Holder slot', { exact: true }).click();
+    await shot('19-id-check');
+    for (const t of ['Photo ID', 'A quick selfie', 'Your street']) await page.getByText(t, { exact: true }).click();
+    await page.getByText('Done. Take the Holder slot', { exact: true }).click();
+    await shot('20-crew-happening');
+    // the crew screen stays mounted under this one, with the same button
+    await page.getByText('Open the crew room', { exact: true }).last().click();
+    await shot('21-room');
+    await page.locator('[data-testid="tick-clear"]').click();
+    await page.getByText('I’m in', { exact: true }).click();
+    await scroll(page, 'room-scroll', 400);
+    await shot('22-room-in');
+    await page.getByText('Book the handover', { exact: true }).click();
+    await shot('23-handover');
+    for (const i of [0, 1, 2]) await page.locator(`[data-testid="inside-${i}"]`).click();
+    await scroll(page, 'handover-scroll', 600);
+    await shot('24-handover-checked');
+    await page.getByText(/^Confirm /).click();
+    await shot('25-vouch');
+    await page.locator('[data-testid="vouch-tunde-On time"]').click();
+    await page.locator('[data-testid="vouch-tunde-Would crew again"]').click();
+    await page.locator('[data-testid="vouch-grace-Kind"]').click();
+    await scroll(page, 'vouch-scroll', 300);
+    await shot('26-vouch-tapped');
+  });
+  await step('van run', async () => {
+    await page.goto(BASE + '/crew/van-run-croydon', { waitUntil: 'networkidle' });
+    await shot('27-crew-van');
   });
   await ctx.close();
 }
