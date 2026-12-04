@@ -1,8 +1,11 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import { faces, photos } from '@/assets';
-import type { Role } from '@/lib/match';
-import { ROLE } from '@/lib/crews';
+import { fmtTime, fmtWeekday, money, word } from '@/lib/demo';
+import { ROLE, metaFor, person, rolesFor, spanWords } from '@/lib/crews';
+import { YOU, planStatus, type Plan, type Role } from '@/lib/match';
+import { useStore } from '@/lib/store';
 import { useTheme } from '@/theme';
 import { Icon } from './Icon';
 import { Card, Faces, Segs, Tag } from './ui';
@@ -133,3 +136,65 @@ const styles = StyleSheet.create({
   foot: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
   seat: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
 });
+
+/** A crew, or a plan you started, in the same card shell. */
+export function StoreCard({ plan }: { plan: Plan }) {
+  const { now, me } = useStore();
+  const st = planStatus(plan, now);
+  const meta = metaFor(plan);
+  const fits = rolesFor(me.haves);
+  const owner = person(plan.ownerId);
+  const youIn = plan.slots.some((s) => s.filledBy.includes(YOU));
+  const missing = st.missing.map((m) => m.role);
+  const fitsYou = !youIn && missing.some((r) => fits.has(r));
+  const tag = st.happening ? 'It’s happening' : youIn ? 'You’re in' : `Needs a ${fitsYou ? missing.find((r) => fits.has(r)) : missing[0]}`;
+  const go = () => router.push({ pathname: '/crew/[id]', params: { id: plan.id } });
+  const closes = `Closes ${fmtWeekday(plan.deadline).slice(0, 3)} ${fmtTime(plan.deadline)}`;
+  if (plan.mode === 'join') {
+    const ids = plan.slots[0]?.filledBy ?? [];
+    return (
+      <PlanCard
+        testID={`card-${plan.id}`}
+        thumb={meta.thumb}
+        title={plan.title}
+        line1={plan.ownerId === YOU ? 'Started by you' : owner.full}
+        line2={`${spanWords(plan)} · ${plan.area}`}
+        price={money(plan.pay.priceMinor)}
+        row={{ kind: 'faces', ks: [], you: ids.includes(YOU), more: ids.filter((x) => x !== YOU).length || undefined }}
+        filled={st.filled}
+        total={st.total}
+        ok={st.happening}
+        tag={st.happening ? 'Enough match' : `Needs ${word(st.total - st.filled)} more`}
+        foot={ids.includes(YOU) ? 'You’re in' : 'Join plan'}
+        mode="join"
+        closes={closes}
+        onPress={go}
+      />
+    );
+  }
+  const seats: RoleSeat[] = plan.slots.map((s) => {
+    const who = s.filledBy[0];
+    return { role: s.role, you: who === YOU, face: who && who !== YOU ? person(who).face : undefined, fits: !who && fits.has(s.role) };
+  });
+  return (
+    <PlanCard
+      testID={`card-${plan.id}`}
+      thumb={meta.thumb}
+      title={plan.title}
+      line1={`${owner.name === 'You' ? 'You' : owner.full} · Connector`}
+      line2={spanWords(plan)}
+      price={money(plan.pay.priceMinor)}
+      row={{ kind: 'roles', seats }}
+      filled={st.filled}
+      total={st.total}
+      ok={st.happening || youIn}
+      tag={tag}
+      foot={fitsYou ? `Fits you · ${missing.find((r) => fits.has(r))}` : plan.pay.swap ? 'Cash or a swap' : 'Cash'}
+      accent={fitsYou}
+      mode="crew"
+      closes={closes}
+      onPress={go}
+    />
+  );
+}
+

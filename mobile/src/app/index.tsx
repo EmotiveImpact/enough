@@ -4,13 +4,14 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Header, useHeaderSpace } from '@/components/Header';
 import { Icon } from '@/components/Icon';
-import { PlanCard, type RoleSeat } from '@/components/PlanCard';
+import { PlanCard, StoreCard } from '@/components/PlanCard';
+import { TAB_SPACE } from '@/components/TabBar';
 import { B, Open, Pic, Say, Stack, Tile } from '@/components/Sentence';
 import { Card, Eyebrow, Faces, Segs, Tag } from '@/components/ui';
 import { faceFor, photos } from '@/assets';
 import { IDEAS, META, fmtShortDate, fmtTime, fmtWeekday, money, word } from '@/lib/demo';
-import { HAVES, metaFor, payWords, person, rolesFor, spanWords } from '@/lib/crews';
-import { YOU, planStatus, type Plan } from '@/lib/match';
+import { HAVES, rolesFor } from '@/lib/crews';
+import { YOU, planStatus } from '@/lib/match';
 import { usePlan, useStore } from '@/lib/store';
 import { useTheme } from '@/theme';
 
@@ -48,67 +49,6 @@ function JoinCard({ p, slug, title, line1, line2, foot }: { p: PlanView; slug: s
       mode="join"
       closes={`Closes ${fmtWeekday(p.agg.offer!.closesAt).slice(0, 3)} ${fmtTime(p.agg.offer!.closesAt)}`}
       onPress={() => router.push({ pathname: '/plan/[slug]', params: { slug } })}
-    />
-  );
-}
-
-/** A crew, or a plan you started, in the same card shell. */
-function StoreCard({ plan }: { plan: Plan }) {
-  const { now, me } = useStore();
-  const st = planStatus(plan, now);
-  const meta = metaFor(plan);
-  const fits = rolesFor(me.haves);
-  const owner = person(plan.ownerId);
-  const youIn = plan.slots.some((s) => s.filledBy.includes(YOU));
-  const missing = st.missing.map((m) => m.role);
-  const fitsYou = !youIn && missing.some((r) => fits.has(r));
-  const tag = st.happening ? 'It’s happening' : youIn ? 'You’re in' : `Needs a ${fitsYou ? missing.find((r) => fits.has(r)) : missing[0]}`;
-  const go = () => router.push({ pathname: '/crew/[id]', params: { id: plan.id } });
-  const closes = `Closes ${fmtWeekday(plan.deadline).slice(0, 3)} ${fmtTime(plan.deadline)}`;
-  if (plan.mode === 'join') {
-    const ids = plan.slots[0]?.filledBy ?? [];
-    return (
-      <PlanCard
-        testID={`card-${plan.id}`}
-        thumb={meta.thumb}
-        title={plan.title}
-        line1={plan.ownerId === YOU ? 'Started by you' : owner.full}
-        line2={`${spanWords(plan)} · ${plan.area}`}
-        price={money(plan.pay.priceMinor)}
-        row={{ kind: 'faces', ks: [], you: ids.includes(YOU), more: ids.filter((x) => x !== YOU).length || undefined }}
-        filled={st.filled}
-        total={st.total}
-        ok={st.happening}
-        tag={st.happening ? 'Enough match' : `Needs ${word(st.total - st.filled)} more`}
-        foot={ids.includes(YOU) ? 'You’re in' : 'Join plan'}
-        mode="join"
-        closes={closes}
-        onPress={go}
-      />
-    );
-  }
-  const seats: RoleSeat[] = plan.slots.map((s) => {
-    const who = s.filledBy[0];
-    return { role: s.role, you: who === YOU, face: who && who !== YOU ? person(who).face : undefined, fits: !who && fits.has(s.role) };
-  });
-  return (
-    <PlanCard
-      testID={`card-${plan.id}`}
-      thumb={meta.thumb}
-      title={plan.title}
-      line1={`${owner.name === 'You' ? 'You' : owner.full} · Connector`}
-      line2={spanWords(plan)}
-      price={money(plan.pay.priceMinor)}
-      row={{ kind: 'roles', seats }}
-      filled={st.filled}
-      total={st.total}
-      ok={st.happening || youIn}
-      tag={tag}
-      foot={fitsYou ? `Fits you · ${missing.find((r) => fits.has(r))}` : plan.pay.swap ? 'Cash or a swap' : 'Cash'}
-      accent={fitsYou}
-      mode="crew"
-      closes={closes}
-      onPress={go}
     />
   );
 }
@@ -199,7 +139,7 @@ export default function Home() {
         testID="home-scroll"
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y } } }], { useNativeDriver: true })}
         scrollEventThrottle={16}
-        contentContainerStyle={{ paddingTop: top, paddingBottom: 48 }}
+        contentContainerStyle={{ paddingTop: top, paddingBottom: TAB_SPACE }}
       >
         <View style={{ paddingHorizontal: 20 }}>
           {/* one sentence for both modes */}
@@ -275,7 +215,7 @@ export default function Home() {
           ))}
         </ScrollView>
       </Animated.ScrollView>
-      <Header scrollY={y} lead="menu" />
+      <Header scrollY={y} lead="home" />
     </View>
   );
 }

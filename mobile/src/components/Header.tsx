@@ -1,17 +1,14 @@
 import { useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { faces } from '@/assets';
-import { useMenu } from '@/components/Menu';
 import { brand, night, useTheme } from '@/theme';
 import { Icon } from './Icon';
 
 // An iOS nav bar. At rest it is the screen colour with no line. Once the page
 // scrolls under it, it turns a see-through material and a hairline shows.
-//   Home:   your photo (opens the menu) · "Enough." · bell
+//   Main:   "Enough." on the left · bell (the bottom bar has the rest)
 //   Inner:  blue chevron + the screen you came from · small title on scroll · bell
 
 const BAR = 44;
@@ -23,8 +20,8 @@ export function alpha(hex: string, a: number) {
 
 type Props = {
   scrollY?: Animated.Value;
-  /** Left: your photo that opens the menu, or go back. */
-  lead: 'menu' | 'back';
+  /** Left: the "Enough." wordmark on main screens, or go back. */
+  lead: 'home' | 'back';
   /** Name of the screen "back" goes to. */
   back?: string;
   /** Small centred title. */
@@ -39,7 +36,6 @@ export function Header({ scrollY, lead, back = 'Back', title, titleAt = 0, still
   const { c: themed } = useTheme();
   const c = still ? night : themed;
   const insets = useSafeAreaInsets();
-  const menu = useMenu();
   const [fallback] = useState(() => new Animated.Value(0));
   const y = scrollY ?? fallback;
   const under = y.interpolate({ inputRange: [0, 6], outputRange: [0, 1], extrapolate: 'clamp' });
@@ -58,23 +54,17 @@ export function Header({ scrollY, lead, back = 'Back', title, titleAt = 0, still
           <View style={[styles.hair, { backgroundColor: c.dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.14)' }]} />
         </Animated.View>
         <View style={styles.bar}>
-          {title || lead === 'menu' ? (
-            <Animated.View style={[styles.centre, { opacity: lead === 'menu' ? 1 : small }]} pointerEvents="none">
-              {lead === 'menu' ? (
-                <Text style={[styles.wm, { color: c.ink }]}>
-                  Enough<Text style={{ color: brand.dot }}>.</Text>
-                </Text>
-              ) : (
-                <Text numberOfLines={1} style={[styles.title, { color: c.ink }]}>
-                  {title}
-                </Text>
-              )}
+          {title && lead === 'back' ? (
+            <Animated.View style={[styles.centre, { opacity: small }]} pointerEvents="none">
+              <Text numberOfLines={1} style={[styles.title, { color: c.ink }]}>
+                {title}
+              </Text>
             </Animated.View>
           ) : null}
-          {lead === 'menu' ? (
-            <Pressable testID="menu-button" accessibilityRole="button" accessibilityLabel="Open menu" onPress={menu.open} style={({ pressed }) => [styles.tap, pressed && styles.pressed]}>
-              <Image source={faces.edem} style={styles.me} contentFit="cover" />
-            </Pressable>
+          {lead === 'home' ? (
+            <Text accessibilityRole="header" style={[styles.wm, { color: c.ink }]}>
+              Enough<Text style={{ color: brand.dot }}>.</Text>
+            </Text>
           ) : (
             <Pressable accessibilityRole="button" accessibilityLabel={`Back to ${back}`} onPress={goBack} style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}>
               {back === 'Cancel' ? null : (
@@ -115,11 +105,10 @@ const styles = StyleSheet.create({
   wrap: { position: 'absolute', zIndex: 20, left: 0, right: 0, top: 0 },
   bar: { height: BAR, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8 },
   centre: { position: 'absolute', left: 120, right: 120, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
-  wm: { fontSize: 20, fontWeight: '800', letterSpacing: -0.8 },
+  wm: { fontSize: 24, fontWeight: '800', letterSpacing: -0.9, marginLeft: 12 },
   title: { fontSize: 17, fontWeight: '600', letterSpacing: -0.4 },
   tap: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   backBtn: { height: 44, flexDirection: 'row', alignItems: 'center', paddingRight: 8, borderRadius: 10 },
-  me: { width: 32, height: 32, borderRadius: 16 },
   pressed: { opacity: 0.5 },
   badge: {
     position: 'absolute',

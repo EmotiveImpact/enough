@@ -131,32 +131,35 @@ for (const scheme of ['light', 'dark']) {
     await scroll(page, 'vouch-scroll', 300);
     await shot('26-vouch-tapped');
   });
-  await step('menu', async () => {
+  await step('tabs', async () => {
     const tid = (id) => page.locator(`[data-testid="${id}"]`);
     await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-    await tid('menu-button').click();
-    await shot('28-menu');
-    await tid('menu-crews').click();
-    await shot('29-menu-crews');
-    await tid('menu-crew-toy-drive').click();
-    await shot('30-menu-crew');
-    await tid('menu-role-Holder').click();
-    await shot('31-menu-holder-role');
-    for (let i = 0; i < 3; i++) await tid('menu-back').click();
-    await tid('menu-money').click();
-    await tid('menu-payouts').click();
-    await tid('menu-bank').click();
-    await shot('32-menu-bank');
-    for (let i = 0; i < 3; i++) await tid('menu-back').click();
-    await tid('menu-settings').click();
-    await tid('menu-appearance').click();
-    await shot('33-menu-appearance');
+    await tid('tab-search').click();
+    await shot('28-tab-search');
+    await tid('tab-crews').click();
+    await shot('29-tab-crews');
+    await tid('tab-plus').click();
+    await shot('30-start-sheet');
+    await tid('start-need').click();
+    await shot('31-start-from-sheet');
+    await page.goto(BASE + '/you', { waitUntil: 'networkidle' });
+    await shot('32-you');
+    await tid('you-messages').click();
+    await shot('33-you-messages');
+    await page.goBack();
+    await tid('you-crews').click();
+    await tid('you-crew-toy-drive').click();
+    await tid('you-role-Holder').click();
+    await shot('34-you-holder-role');
+    await page.goto(BASE + '/you/money?back=You', { waitUntil: 'networkidle' });
+    await tid('you-payouts').click();
+    await tid('you-bank').click();
+    await shot('35-you-bank');
+    await page.goto(BASE + '/you/settings?back=You', { waitUntil: 'networkidle' });
+    await tid('you-appearance').click();
     // switch to the other look, so the theme really changes
     await tid(scheme === 'light' ? 'appearance-dark' : 'appearance-light').click();
-    await shot('34-menu-appearance-switched');
-    await page.mouse.click(380, 500); // the dimmed page
-    await page.waitForTimeout(400);
-    await shot('35-home-after-menu');
+    await shot('36-appearance-switched');
   });
   await step('van run', async () => {
     await page.goto(BASE + '/crew/van-run-croydon', { waitUntil: 'networkidle' });
