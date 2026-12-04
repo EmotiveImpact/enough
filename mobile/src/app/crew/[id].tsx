@@ -4,18 +4,19 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Header, alpha } from '@/components/Header';
+import { Header, alpha, useBarHeight } from '@/components/Header';
 import { Icon } from '@/components/Icon';
 import { RoleSeats } from '@/components/PlanCard';
-import { B, Face, Pic, Say, Tile } from '@/components/Sentence';
+import { B, Cal, Face, Pic, Say, Tile } from '@/components/Sentence';
 import { Btn, Card, DemoPill, ReasonBox } from '@/components/ui';
 import { faces, photos } from '@/assets';
-import { fmtShortDate, money, word } from '@/lib/demo';
+import { dayNum, fmtShortDate, money, word } from '@/lib/demo';
 import { ROLE, metaFor, payWords, person, rolesFor, spanWords, takeWords } from '@/lib/crews';
 import { YOU, type Role } from '@/lib/match';
 import { useCrew, useStore } from '@/lib/store';
 import { useTheme } from '@/theme';
 
+const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const HERO = 270;
 const LIFT = 96;
 
@@ -39,6 +40,7 @@ type CrewView = NonNullable<ReturnType<typeof useCrew>>;
 function CrewBody({ crew }: { crew: CrewView }) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
+  const bar = useBarHeight();
   const store = useStore();
   const y = useRef(new Animated.Value(0)).current;
   const [msg, setMsg] = useState<string | null>(null);
@@ -89,15 +91,15 @@ function CrewBody({ crew }: { crew: CrewView }) {
         testID="crew-scroll"
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y } } }], { useNativeDriver: true })}
         scrollEventThrottle={16}
-        contentContainerStyle={{ paddingBottom: 200 + insets.bottom }}
+        contentContainerStyle={{ paddingTop: bar, paddingBottom: 200 + insets.bottom }}
       >
         <View style={{ height: HERO, overflow: 'hidden' }}>
           <Animated.View style={[StyleSheet.absoluteFill, parallax]}>
             <Image source={photos[meta.hero]} style={{ flex: 1 }} contentFit="cover" />
           </Animated.View>
           <LinearGradient
-            colors={['rgba(10,12,20,0.6)', 'rgba(10,12,20,0.25)', 'rgba(10,12,20,0)', alpha(c.cv, 0), c.cv]}
-            locations={[0, 0.22, 0.42, 0.55, 1]}
+            colors={['rgba(10,12,20,0)', 'rgba(10,12,20,0)', alpha(c.cv, 0), c.cv]}
+            locations={[0, 0.4, 0.55, 1]}
             style={StyleSheet.absoluteFill}
           />
         </View>
@@ -155,14 +157,34 @@ function CrewBody({ crew }: { crew: CrewView }) {
                   })}
                 </View>
               ) : (
-                <RoleSeats
-                  labels
-                  size={52}
-                  seats={plan.slots.map((s) => {
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {plan.slots.map((s) => {
                     const who = s.filledBy[0];
-                    return { role: s.role, you: who === YOU, face: who && who !== YOU ? person(who).face : undefined, fits: !who && fits.has(s.role) };
+                    const fit = !who && fits.has(s.role);
+                    const p = who && who !== YOU ? person(who) : null;
+                    return (
+                      <View
+                        key={s.id}
+                        style={[
+                          styles.tile,
+                          { backgroundColor: fit ? c.so : c.cv },
+                          !who && { borderWidth: 1.5, borderStyle: 'dashed', borderColor: fit ? c.ac : c.fa },
+                        ]}
+                      >
+                        <View>
+                          <RoleSeats size={46} seats={[{ role: s.role, you: who === YOU, face: p?.face, fits: fit }]} />
+                          <View style={[styles.badge, { backgroundColor: c.sf, borderColor: fit ? c.so : c.cv }]}>
+                            <Icon name={ROLE[s.role].icon} size={11} color={c.ink} />
+                          </View>
+                        </View>
+                        <Text style={{ color: c.ink, fontSize: 14, fontWeight: '800', marginTop: 8 }}>{s.role}</Text>
+                        <Text style={{ color: fit ? c.aci : c.mu, fontSize: 12, fontWeight: fit ? '700' : '500', marginTop: 1 }} numberOfLines={1}>
+                          {fit ? 'Fits you' : who === YOU ? 'You' : p ? `${p.name} · ${s.role === 'Connector' ? 'lead' : p.has.replace(/^has /, '')}` : 'Open'}
+                        </Text>
+                      </View>
+                    );
                   })}
-                />
+                </View>
               )}
             </View>
             <View style={[styles.sub, { borderTopColor: c.ln }]}>
@@ -173,7 +195,14 @@ function CrewBody({ crew }: { crew: CrewView }) {
             </View>
           </Card>
 
-          {!isJoin ? (
+          {!isJoin && !mine && !st.happening && target ? (
+            <Say size={27} style={{ marginTop: 22 }}>
+              I’m in as <Tile icon={ROLE[target].icon} />
+              <B>the {target}</B> from <Cal month={MON[new Date(plan.span.from).getUTCMonth()]} day={dayNum(plan.span.from)} />
+              <B>{fmtShortDate(plan.span.from)}</B> to <Cal month={MON[new Date(plan.span.to).getUTCMonth()]} day={dayNum(plan.span.to)} />
+              <B>{fmtShortDate(plan.span.to)}.</B>
+            </Say>
+          ) : !isJoin ? (
             <Say size={26} style={{ marginTop: 22 }}>
               {owner.face ? <Face k={owner.face} /> : null}
               <B>{owner.name}</B> {plan.ownerId === YOU ? 'need' : 'needs'} <Tile icon={ROLE[plan.slots[0]?.role ?? 'Holder'].icon} />
@@ -279,14 +308,12 @@ function CrewBody({ crew }: { crew: CrewView }) {
         )}
         {!mine && reason && reason.code !== 'OK' ? (
           <Text style={{ color: c.wni, fontSize: 13, textAlign: 'center', marginTop: 8 }}>{takeWords(reason)}</Text>
-        ) : !mine && !st.happening ? (
-          <Text style={{ color: c.mu, fontSize: 13, textAlign: 'center', marginTop: 8 }}>
-            {payWords(plan)} · you can look before your ID check
-          </Text>
+        ) : !mine && !st.happening && !isJoin && plan.ownerId !== YOU ? (
+          <Btn label={`Ask ${owner.name}`} kind="ghost" onPress={room} />
         ) : null}
       </View>
 
-      <Header scrollY={y} lead="back" photo darkAt={[70, 170]} />
+      <Header scrollY={y} lead="back" back="Home" title={plan.title} titleAt={HERO - LIFT + 80} />
     </View>
   );
 }
@@ -303,6 +330,8 @@ const styles = StyleSheet.create({
   seat: { flex: 1, aspectRatio: 1, borderRadius: 999, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   sub: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 14, marginTop: 14, paddingTop: 11, borderTopWidth: 1, borderStyle: 'dashed' },
   role: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  tile: { flex: 1, alignItems: 'center', borderRadius: 20, paddingVertical: 14, paddingHorizontal: 6 },
+  badge: { position: 'absolute', right: -4, bottom: -2, width: 20, height: 20, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   roleFace: { width: 40, height: 40, borderRadius: 20 },
   center: { alignItems: 'center', justifyContent: 'center' },
   fit: { borderRadius: 9, paddingHorizontal: 9, paddingVertical: 5 },

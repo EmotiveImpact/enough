@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Header, alpha } from '@/components/Header';
+import { Header, alpha, useBarHeight } from '@/components/Header';
 import { Icon } from '@/components/Icon';
 import { B, Say, Tile, Tok } from '@/components/Sentence';
 import { Btn, Card, DemoPill, Faces, ReasonBox, Segs } from '@/components/ui';
@@ -61,6 +61,7 @@ type PlanView = NonNullable<ReturnType<typeof usePlan>>;
 function PlanBody({ slug, plan }: { slug: string; plan: PlanView }) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
+  const bar = useBarHeight();
   const store = useStore();
   const meta = META[slug];
   const { agg, saved: s, mine, reservation, myReason, now } = plan;
@@ -199,15 +200,15 @@ function PlanBody({ slug, plan }: { slug: string; plan: PlanView }) {
         testID="plan-scroll"
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y } } }], { useNativeDriver: true })}
         scrollEventThrottle={16}
-        contentContainerStyle={{ paddingBottom: 230 + insets.bottom }}
+        contentContainerStyle={{ paddingTop: bar, paddingBottom: 230 + insets.bottom }}
       >
         <View style={{ height: HERO, overflow: 'hidden' }}>
           <Animated.View style={[StyleSheet.absoluteFill, parallax]}>
             <Image source={photos[meta.hero]} style={{ flex: 1 }} contentFit="cover" />
           </Animated.View>
           <LinearGradient
-            colors={['rgba(10,12,20,0.6)', 'rgba(10,12,20,0.28)', 'rgba(10,12,20,0)', alpha(c.cv, 0), c.cv]}
-            locations={[0, 0.22, 0.42, 0.52, 1]}
+            colors={['rgba(10,12,20,0)', 'rgba(10,12,20,0)', alpha(c.cv, 0), c.cv]}
+            locations={[0, 0.4, 0.55, 1]}
             style={StyleSheet.absoluteFill}
           />
         </View>
@@ -376,17 +377,7 @@ function PlanBody({ slug, plan }: { slug: string; plan: PlanView }) {
         ))}
       </View>
 
-      <Header
-        scrollY={y}
-        lead="back"
-        photo
-        darkAt={[70, 170]}
-        count={{
-          ks: others.slice(0, 3).map((p) => p.name!.toLowerCase()).filter((k) => faces[k]),
-          label: `${s.matched}/${s.minimum}`,
-          at: countAt,
-        }}
-      />
+      <Header scrollY={y} lead="back" back="Home" title={P.title} titleAt={HERO - LIFT + 70} />
 
       <TimesSheet
         open={sheet === 'times'}

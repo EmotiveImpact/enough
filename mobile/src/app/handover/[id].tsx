@@ -5,9 +5,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Header, useHeaderSpace } from '@/components/Header';
 import { Icon } from '@/components/Icon';
-import { Btn, Card } from '@/components/ui';
-import { faces, photos } from '@/assets';
-import { dayNum, fmtShortDate } from '@/lib/demo';
+import { B, Cal, Face, Say, Tile, Tok } from '@/components/Sentence';
+import { Btn, Card, Steps } from '@/components/ui';
+import { photos } from '@/assets';
+import { dayNum, fmtShortDate, fmtWeekday } from '@/lib/demo';
 import { metaFor, person, spanDays } from '@/lib/crews';
 import { YOU } from '@/lib/match';
 import { useCrew, useStore } from '@/lib/store';
@@ -15,6 +16,7 @@ import { useTheme } from '@/theme';
 
 const DAY3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const TIMES = ['09:00', '09:30', '10:00', '10:30', '11:00'];
+const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
 export default function Handover() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -32,6 +34,7 @@ export default function Handover() {
   const meta = metaFor(plan);
   const moverId = plan.slots.find((s) => s.role === 'Mover')?.filledBy[0];
   const mover = moverId && moverId !== YOU ? person(moverId) : null;
+  const holderId = plan.slots.find((s) => s.role === 'Holder')?.filledBy[0];
   // shortcut: the mover's free days are made up (one day off), until people set real hours.
   const busy = 3;
   const ticked = room.photos.filter(Boolean).length;
@@ -47,13 +50,20 @@ export default function Handover() {
   return (
     <View style={{ flex: 1, backgroundColor: c.cv }}>
       <Animated.ScrollView testID="handover-scroll" onScroll={Animated.event([{ nativeEvent: { contentOffset: { y } } }], { useNativeDriver: true })} scrollEventThrottle={16} contentContainerStyle={{ paddingTop: top, paddingHorizontal: 20, paddingBottom: 150 + insets.bottom }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.title, { color: c.ink }]}>Drop-off</Text>
-            <Text style={{ color: c.mu, fontSize: 15, marginTop: 4 }}>{mover ? `With ${mover.name} · Mover · ${mover.has}` : `For ${meta.short.toLowerCase()}`}</Text>
+        <Say size={27}>
+          {mover?.face ? <Face k={mover.face} /> : null}
+          <B>{mover ? mover.name : 'The crew'}</B> brings <Tile icon="box" />
+          <B>{meta.what}</B> to {holderId === YOU ? 'your garage' : 'the Holder'} on <Cal month={MON[new Date(days[day]).getUTCMonth()]} day={dayNum(days[day])} />
+          <Tok tone="changed">{fmtWeekday(days[day])}</Tok> at <Tile icon="clock" />
+          <Tok tone="changed">{TIMES[time]}</Tok>.
+        </Say>
+        <Card style={{ marginTop: 18 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
+            <Text style={{ color: c.mu, fontSize: 12, fontWeight: '800', letterSpacing: 1 }}>WHERE YOU ARE</Text>
+            <Text style={{ color: c.mu, fontSize: 12 }}>Same steps as Join</Text>
           </View>
-          {mover?.face ? <Image source={faces[mover.face]} style={styles.big} /> : null}
-        </View>
+          <Steps at={3} />
+        </Card>
 
         <View style={styles.h}>
           <Text style={[styles.h2, { color: c.ink }]}>Day</Text>
@@ -146,7 +156,7 @@ export default function Handover() {
           onPress={ready ? confirm : undefined}
         />
       </View>
-      <Header lead="back" scrollY={y} />
+      <Header lead="back" back="Crew room" title="Drop-off" scrollY={y} />
     </View>
   );
 }

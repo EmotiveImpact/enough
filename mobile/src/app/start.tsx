@@ -21,6 +21,7 @@ import { useTheme } from '@/theme';
 type Verb = 'want' | 'need' | 'got';
 const VERBS: Verb[] = ['want', 'need', 'got'];
 const VERB_WORD: Record<Verb, string> = { want: 'I want', need: 'I need', got: 'I’ve got' };
+const VERB_SUB: Record<Verb, string> = { want: 'Get enough people in', need: 'Build a crew', got: 'Offer what you have' };
 
 const day = (d: number, h = 9) => new Date(Date.UTC(2026, 11, d, h)).toISOString();
 const DAYS = [12, 13, 19, 20];
@@ -114,11 +115,36 @@ export default function Start() {
   return (
     <View style={{ flex: 1, backgroundColor: c.cv }}>
       <Animated.ScrollView testID="start-scroll" onScroll={Animated.event([{ nativeEvent: { contentOffset: { y } } }], { useNativeDriver: true })} scrollEventThrottle={16} contentContainerStyle={{ paddingTop: top, paddingHorizontal: 20, paddingBottom: 150 + insets.bottom }}>
-        <Text style={{ color: c.mu, fontSize: 14 }}>Tap any underlined word to change it</Text>
-        <Say size={30} style={{ marginTop: 12 }}>
-          <Tok tone="changed" onPress={() => setVerb(VERBS[next(VERBS, VERBS.indexOf(verb))])}>
-            {VERB_WORD[verb]}
-          </Tok>{' '}
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {VERBS.map((v) => {
+            const on = v === verb;
+            return (
+              <Pressable
+                key={v}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                onPress={() => setVerb(v)}
+                style={[styles.tab, { backgroundColor: on ? c.so : c.sf, borderColor: on ? c.ac : c.ln }]}
+              >
+                <Text style={{ color: on ? c.soi : c.ink, fontSize: 15, fontWeight: '800' }}>{VERB_WORD[v]}</Text>
+                <Text style={{ color: on ? c.soi : c.mu, fontSize: 12, marginTop: 2 }}>{VERB_SUB[v]}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Say size={30} style={{ marginTop: 18 }}>
+          <Pressable
+            testID="verb-pill"
+            accessibilityRole="button"
+            accessibilityLabel={`${VERB_WORD[verb]}. Tap to switch`}
+            onPress={() => setVerb(VERBS[next(VERBS, VERBS.indexOf(verb))])}
+            style={[styles.pill, { backgroundColor: c.ac }]}
+          >
+            <Text style={{ color: '#fff', fontSize: 28, fontWeight: '700', letterSpacing: -0.8 }}>{VERB_WORD[verb]}</Text>
+            <View style={{ transform: [{ rotate: '-90deg' }] }}>
+              <Icon name="back" size={16} color="#fff" />
+            </View>
+          </Pressable>{' '}
           {verb === 'want' ? (
             <>
               <Pic k={WANT[w].photo} />
@@ -228,6 +254,7 @@ export default function Start() {
           </Pressable>
         ) : null}
 
+        <Text style={{ color: c.mu, fontSize: 13, marginTop: 14 }}>Tap the first word to switch. Tap any dotted word to change it.</Text>
         <View style={[styles.note, { backgroundColor: c.sf }]}>
           <Icon name="lock" size={17} color={c.mu} />
           <Text style={{ color: c.mu, fontSize: 13.5, lineHeight: 19, flex: 1 }}>Nothing is taken until it happens. Money sits with a payment partner, never with Enough.</Text>
@@ -236,12 +263,14 @@ export default function Start() {
       <View style={[styles.dock, { paddingBottom: insets.bottom + 14, backgroundColor: c.cv }]}>
         <Btn label={label} onPress={save} />
       </View>
-      <Header lead="back" scrollY={y} />
+      <Header lead="back" back="Home" title="Start something" scrollY={y} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 44, paddingLeft: 12, paddingRight: 9, borderRadius: 13 },
+  tab: { flex: 1, borderRadius: 18, borderWidth: 1.5, paddingHorizontal: 11, paddingVertical: 10 },
   extra: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1.5, borderStyle: 'dashed' },
   cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   note: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', borderRadius: 18, padding: 14, marginTop: 16 },

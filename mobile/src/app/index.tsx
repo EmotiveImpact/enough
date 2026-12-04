@@ -8,7 +8,7 @@ import { PlanCard, type RoleSeat } from '@/components/PlanCard';
 import { B, Open, Pic, Say, Stack, Tile } from '@/components/Sentence';
 import { Card, Eyebrow, Faces, Segs, Tag } from '@/components/ui';
 import { faceFor, photos } from '@/assets';
-import { IDEAS, META, fmtShortDate, money, word } from '@/lib/demo';
+import { IDEAS, META, fmtShortDate, fmtTime, fmtWeekday, money, word } from '@/lib/demo';
 import { HAVES, metaFor, payWords, person, rolesFor, spanWords } from '@/lib/crews';
 import { YOU, planStatus, type Plan } from '@/lib/match';
 import { usePlan, useStore } from '@/lib/store';
@@ -45,6 +45,8 @@ function JoinCard({ p, slug, title, line1, line2, foot }: { p: PlanView; slug: s
       ok={s.ready || !!p.reservation}
       tag={p.reservation ? 'You’re confirmed' : s.ready ? 'Enough match' : `Needs ${word(shortOf(p))} more`}
       foot={foot}
+      mode="join"
+      closes={`Closes ${fmtWeekday(p.agg.offer!.closesAt).slice(0, 3)} ${fmtTime(p.agg.offer!.closesAt)}`}
       onPress={() => router.push({ pathname: '/plan/[slug]', params: { slug } })}
     />
   );
@@ -60,8 +62,9 @@ function StoreCard({ plan }: { plan: Plan }) {
   const youIn = plan.slots.some((s) => s.filledBy.includes(YOU));
   const missing = st.missing.map((m) => m.role);
   const fitsYou = !youIn && missing.some((r) => fits.has(r));
-  const tag = st.happening ? 'It’s happening' : youIn ? 'You’re in' : fitsYou ? `${missing.find((r) => fits.has(r))} fits you` : `Needs a ${missing[0]}`;
+  const tag = st.happening ? 'It’s happening' : youIn ? 'You’re in' : `Needs a ${fitsYou ? missing.find((r) => fits.has(r)) : missing[0]}`;
   const go = () => router.push({ pathname: '/crew/[id]', params: { id: plan.id } });
+  const closes = `Closes ${fmtWeekday(plan.deadline).slice(0, 3)} ${fmtTime(plan.deadline)}`;
   if (plan.mode === 'join') {
     const ids = plan.slots[0]?.filledBy ?? [];
     return (
@@ -77,7 +80,9 @@ function StoreCard({ plan }: { plan: Plan }) {
         total={st.total}
         ok={st.happening}
         tag={st.happening ? 'Enough match' : `Needs ${word(st.total - st.filled)} more`}
-        foot="Join plan"
+        foot={ids.includes(YOU) ? 'You’re in' : 'Join plan'}
+        mode="join"
+        closes={closes}
         onPress={go}
       />
     );
@@ -97,9 +102,12 @@ function StoreCard({ plan }: { plan: Plan }) {
       row={{ kind: 'roles', seats }}
       filled={st.filled}
       total={st.total}
-      ok={st.happening || youIn || fitsYou}
+      ok={st.happening || youIn}
       tag={tag}
-      foot={plan.pay.swap ? 'Cash or a swap' : 'Cash'}
+      foot={fitsYou ? `Fits you · ${missing.find((r) => fits.has(r))}` : plan.pay.swap ? 'Cash or a swap' : 'Cash'}
+      accent={fitsYou}
+      mode="crew"
+      closes={closes}
       onPress={go}
     />
   );
@@ -267,7 +275,7 @@ export default function Home() {
           ))}
         </ScrollView>
       </Animated.ScrollView>
-      <Header scrollY={y} lead="theme" darkAt={[10, 90]} />
+      <Header scrollY={y} lead="menu" />
     </View>
   );
 }

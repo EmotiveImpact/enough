@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Header, useHeaderSpace } from '@/components/Header';
 import { Icon } from '@/components/Icon';
 import { Card, Faces } from '@/components/ui';
-import { faces } from '@/assets';
+import { faces, photos } from '@/assets';
 import { DEMO_NOW, dayNum, fmtShortDate, fmtWeekday } from '@/lib/demo';
 import { metaFor, person, spanDays } from '@/lib/crews';
 import { YOU } from '@/lib/match';
@@ -86,6 +86,7 @@ export default function CrewRoom() {
         <View style={styles.msgRow}>
           {owner.face ? <Image source={faces[owner.face]} style={styles.av} /> : <View style={styles.av} />}
           <View style={[styles.bubble, { backgroundColor: c.sf }]}>
+            {meta.note.photo ? <Image source={photos[meta.note.photo]} style={styles.notePhoto} contentFit="cover" /> : null}
             <Text style={{ color: c.ink, fontSize: 15.5, lineHeight: 21 }}>{meta.note.text}</Text>
             <Text style={{ color: c.fa, fontSize: 12, marginTop: 4 }}>09:14</Text>
           </View>
@@ -191,7 +192,7 @@ export default function CrewRoom() {
           </>
         )}
       </View>
-      <Header lead="back" scrollY={y} />
+      <Header lead="back" back="Crew" title={`${meta.short} crew`} titleAt={50} scrollY={y} />
     </View>
   );
 }
@@ -224,6 +225,7 @@ const styles = StyleSheet.create({
   msgRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginTop: 12 },
   av: { width: 30, height: 30, borderRadius: 15 },
   bubble: { flex: 1, borderRadius: 22, borderBottomLeftRadius: 6, padding: 14 },
+  notePhoto: { height: 130, borderRadius: 14, marginBottom: 10 },
   voice: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 22, borderBottomLeftRadius: 6, padding: 10, paddingRight: 14 },
   play: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   wave: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 28 },

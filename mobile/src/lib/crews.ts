@@ -27,14 +27,14 @@ export const ROLE: Record<Role, { icon: IconName; does: string; tile: string }> 
 
 /** Things you can have. Each one points to the role it gives you. */
 export type Have = 'space' | 'wheels' | 'days' | 'evenings' | 'tools' | 'skill' | 'arms' | 'cash';
-export const HAVES: { key: Have; label: string; sub: string; icon: IconName; role: Role }[] = [
-  { key: 'space', label: 'Space', sub: 'a garage, a shed', icon: 'home', role: 'Holder' },
-  { key: 'wheels', label: 'Wheels', sub: 'a car or a van', icon: 'truck', role: 'Mover' },
+export const HAVES: { key: Have; label: string; sub: string; icon: IconName; role: Role; photo?: string }[] = [
+  { key: 'space', label: 'Space', sub: 'a garage, a shed', icon: 'home', role: 'Holder', photo: 'c_garage2' },
+  { key: 'wheels', label: 'Wheels', sub: 'a car or a van', icon: 'truck', role: 'Mover', photo: 'c_van' },
   { key: 'days', label: 'Free days', sub: 'weekdays off', icon: 'cal', role: 'Connector' },
   { key: 'evenings', label: 'Evenings', sub: 'after 6 pm', icon: 'moon', role: 'Connector' },
   { key: 'tools', label: 'Tools', sub: 'a drill, a ladder', icon: 'wrench', role: 'Maker' },
-  { key: 'skill', label: 'A skill', sub: 'sewing, fixing', icon: 'star', role: 'Maker' },
-  { key: 'arms', label: 'Strong arms', sub: 'lifting, carrying', icon: 'arm', role: 'Mover' },
+  { key: 'skill', label: 'A skill', sub: 'sewing, fixing', icon: 'star', role: 'Maker', photo: 'bike1' },
+  { key: 'arms', label: 'Strong arms', sub: 'lifting, carrying', icon: 'arm', role: 'Mover', photo: 'c_vols' },
   { key: 'cash', label: 'Some cash', sub: 'to chip in', icon: 'gbp', role: 'Backer' },
 ];
 
@@ -57,7 +57,7 @@ export type CrewMeta = {
   distance: string;
   roleNote: Partial<Record<Role, string>>;
   checklist: { id: string; label: string; sub: string; who: string; done?: boolean }[];
-  note: { from: string; text: string; secs: number };
+  note: { from: string; text: string; secs: number; photo?: string };
   inside: { photo: string; label: string }[];
 };
 
@@ -71,7 +71,7 @@ export const CREW_META: Record<string, CrewMeta> = {
       { id: 'trolley', label: 'Bring a trolley', sub: 'Tunde has one', who: 'tunde', done: true },
       { id: 'labels', label: 'Label boxes by age group', sub: 'Done at the hall', who: 'grace', done: true },
     ],
-    note: { from: 'grace', text: 'Boxes are in the church hall, ready from 9 on Saturday.', secs: 14 },
+    note: { from: 'grace', text: 'Boxes are in the church hall, ready from 9 on Saturday.', secs: 14, photo: 'c_hall' },
     inside: [
       { photo: 'c_toys', label: 'Toys' },
       { photo: 'c_toys2', label: 'Trains' },

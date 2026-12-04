@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Header, useHeaderSpace } from '@/components/Header';
 import { Icon, type IconName } from '@/components/Icon';
 import { B, Cal, Face, Pic, Say, Stack, Tile } from '@/components/Sentence';
-import { Btn, Faces } from '@/components/ui';
+import { Btn, Faces, Steps } from '@/components/ui';
 import { faceFor, photos } from '@/assets';
 import { META, daysFromNow, dayNum, fmtLongDate, fmtShortDate, fmtTime, fmtWeekday, money, slotById, winById, winLong, word } from '@/lib/demo';
 import { metaFor, person } from '@/lib/crews';
@@ -90,6 +90,7 @@ function CrewHappening({ id }: { id: string }) {
 
       <View style={[styles.sheet, { paddingBottom: insets.bottom + 12 }]}>
         <View style={styles.grab} />
+        <Steps at={1} palette={light} style={{ marginTop: 4, marginBottom: 6 }} />
         <Row
           left={
             <View style={styles.cal}>
@@ -108,7 +109,7 @@ function CrewHappening({ id }: { id: string }) {
         </View>
         <Text style={styles.fine}>Money sits with a payment partner, never with Enough.</Text>
       </View>
-      <Header lead="back" still />
+      <Header lead="back" back="Plan" still />
     </View>
   );
 }
@@ -149,7 +150,7 @@ function JoinHappening() {
         <View style={[styles.dockDark, { paddingBottom: insets.bottom + 14 }]}>
           <Btn label="Open the plan" palette={night} onPress={() => router.replace({ pathname: '/plan/[slug]', params: { slug } })} />
         </View>
-        <Header lead="back" still />
+        <Header lead="back" back="Plan" still />
       </View>
     );
   }
@@ -218,7 +219,7 @@ function JoinHappening() {
         <Text style={styles.fine}>Confirm by {fmtShortDate(agg.offer!.closesAt)}, 6 pm</Text>
       </View>
 
-      <Header lead="back" still />
+      <Header lead="back" back="Plan" still />
     </View>
   );
 }

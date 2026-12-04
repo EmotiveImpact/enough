@@ -26,15 +26,29 @@ type Props = {
   tag: string;
   ok?: boolean;
   foot: string;
+  /** Blue foot, for "Fits you · Holder". */
+  accent?: boolean;
+  mode: 'join' | 'crew';
+  closes: string;
   onPress: () => void;
   testID?: string;
 };
 
-export function PlanCard({ thumb, title, line1, line2, price, row, filled, total, tag, ok, foot, onPress, testID }: Props) {
+export function PlanCard({ thumb, title, line1, line2, price, row, filled, total, tag, ok, foot, accent, mode, closes, onPress, testID }: Props) {
   const { c } = useTheme();
   return (
     <Pressable testID={testID} onPress={onPress} style={({ pressed }) => pressed && { opacity: 0.9 }}>
       <Card style={{ marginTop: 12 }}>
+        <View style={styles.badges}>
+          <View style={[styles.mode, { backgroundColor: c.so }]}>
+            <Icon name={mode === 'join' ? 'users' : 'swap'} size={13} color={c.aci} />
+            <Text style={{ color: c.soi, fontSize: 12.5, fontWeight: '800' }}>{mode === 'join' ? 'Join' : 'Crew'}</Text>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <Icon name="clock" size={13} color={c.mu} />
+            <Text style={{ color: c.mu, fontSize: 12.5 }}>{closes}</Text>
+          </View>
+        </View>
         <View style={styles.top}>
           <Image source={photos[thumb]} style={styles.thumb} contentFit="cover" />
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -64,7 +78,7 @@ export function PlanCard({ thumb, title, line1, line2, price, row, filled, total
             </Text>{' '}
             {row.kind === 'faces' ? 'in' : 'roles'}
           </Text>
-          <Text style={{ color: c.mu, fontSize: 14 }}>{foot}</Text>
+          <Text style={{ color: accent ? c.aci : c.mu, fontSize: 14, fontWeight: accent ? '700' : '400' }}>{foot}</Text>
         </View>
       </Card>
     </Pressable>
@@ -108,6 +122,8 @@ export function RoleSeats({ seats, size = 34, labels }: { seats: RoleSeat[]; siz
 }
 
 const styles = StyleSheet.create({
+  badges: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+  mode: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 26, paddingHorizontal: 9, borderRadius: 9 },
   top: { flexDirection: 'row', gap: 14, alignItems: 'center' },
   thumb: { width: 74, height: 74, borderRadius: 20 },
   tt: { fontSize: 19, fontWeight: '700', letterSpacing: -0.4 },

@@ -21,6 +21,7 @@ export const faces: Record<string, number> = {
   sol: require('../assets/people/sol.jpg'),
   kemi: require('../assets/people/kemi.jpg'),
   tunde: require('../assets/people/tunde.jpg'),
+  edem: require('../assets/people/edem.jpg'),
 };
 
 export const photos: Record<string, number> = {

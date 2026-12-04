@@ -92,7 +92,7 @@ export default function IdCheck() {
       <View style={[styles.dock, { paddingBottom: insets.bottom + 14 }]}>
         <Btn label={all ? (params.role ? `Done. Take the ${params.role} slot` : 'Done') : 'Tick all three to go on'} kind={all ? 'primary' : 'ghost'} onPress={all ? finish : undefined} />
       </View>
-      <Header lead="back" />
+      <Header lead="back" back="Crew" title="ID check" />
     </View>
   );
 }

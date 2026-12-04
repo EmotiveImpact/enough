@@ -51,11 +51,20 @@ export default function WhatHaveYouGot() {
                 onPress={() => toggle(h.key)}
                 style={({ pressed }) => [styles.tile, { backgroundColor: on ? c.so : c.sf, borderColor: on ? c.ac : c.sf }, pressed && { opacity: 0.85 }]}
               >
-                <View style={[styles.tileIc, { backgroundColor: on ? c.ac : c.cv }]}>
-                  <Icon name={h.icon} size={22} color={on ? '#fff' : c.ink} />
-                </View>
-                <Text style={{ color: on ? c.soi : c.ink, fontSize: 16, fontWeight: '700', marginTop: 12 }}>{h.label}</Text>
-                <Text style={{ color: on ? c.soi : c.mu, opacity: on ? 0.8 : 1, fontSize: 13, marginTop: 2 }}>{h.sub}</Text>
+                {h.photo ? (
+                  <View style={styles.tileTop}>
+                    <Image source={photos[h.photo]} style={StyleSheet.absoluteFill} contentFit="cover" />
+                    <View style={[styles.tileMini, { backgroundColor: on ? c.ac : 'rgba(255,255,255,0.92)' }]}>
+                      <Icon name={h.icon} size={16} color={on ? '#fff' : '#202435'} />
+                    </View>
+                  </View>
+                ) : (
+                  <View style={[styles.tileTop, styles.center, { backgroundColor: on ? c.ac : c.cv }]}>
+                    <Icon name={h.icon} size={28} color={on ? '#fff' : c.ink} />
+                  </View>
+                )}
+                <Text style={{ color: on ? c.soi : c.ink, fontSize: 16, fontWeight: '700', marginTop: 10, marginHorizontal: 6 }}>{h.label}</Text>
+                <Text style={{ color: on ? c.soi : c.mu, opacity: on ? 0.8 : 1, fontSize: 13, marginTop: 2, marginHorizontal: 6 }}>{h.sub}</Text>
                 {on ? (
                   <View style={[styles.on, { backgroundColor: c.ac }]}>
                     <Icon name="check" size={12} color="#fff" />
@@ -121,15 +130,17 @@ export default function WhatHaveYouGot() {
       <View style={[styles.dock, { paddingBottom: insets.bottom + 14, backgroundColor: c.cv }]}>
         <Btn label="Done" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
       </View>
-      <Header lead="back" scrollY={y} />
+      <Header lead="back" back="Home" title="What have you got" titleAt={60} scrollY={y} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 20 },
-  tile: { width: '48.5%', borderRadius: 24, borderWidth: 2, padding: 14 },
-  tileIc: { width: 46, height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  tile: { width: '48.5%', borderRadius: 24, borderWidth: 2, padding: 8, paddingBottom: 12 },
+  tileTop: { height: 84, borderRadius: 16, overflow: 'hidden' },
+  tileMini: { position: 'absolute', left: 8, bottom: 8, width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  center: { alignItems: 'center', justifyContent: 'center' },
   on: { position: 'absolute', top: 12, right: 12, width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   mixRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 },
   mixIc: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
