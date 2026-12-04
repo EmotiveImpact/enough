@@ -10,9 +10,10 @@ import { RoleSeats } from '@/components/PlanCard';
 import { B, Cal, Face, Pic, Say, Tile } from '@/components/Sentence';
 import { Btn, Card, DemoPill, ReasonBox } from '@/components/ui';
 import { faces, photos } from '@/assets';
-import { dayNum, fmtShortDate, money, word } from '@/lib/demo';
-import { ROLE, metaFor, payWords, person, rolesFor, spanWords, takeWords } from '@/lib/crews';
-import { YOU, type Role } from '@/lib/match';
+import { dayNum, fmtShortDate, fmtTime, fmtWeekday, word } from '@/lib/demo';
+import { ROLE, exchangeWords, lifeWords, metaFor, person, priceWords, rolesFor, spanWords, takeWords } from '@/lib/crews';
+import { needsId } from '@/lib/rules';
+import { YOU, exchangeOf, labelOf, waitingIn, type Role } from '@/lib/match';
 import { useCrew, useStore } from '@/lib/store';
 import { useTheme } from '@/theme';
 
@@ -52,12 +53,21 @@ function CrewBody({ crew }: { crew: CrewView }) {
 
   // The role you would take: the first open one that fits you, else the first open one.
   const open = plan.slots.filter((s) => s.filledBy.length < s.need).map((s) => s.role);
-  const target: Role | undefined = isJoin ? 'Joiner' : open.find((r) => fits.has(r)) ?? open[0];
+  const target: Role | undefined = isJoin ? plan.slots[0]?.role : open.find((r) => fits.has(r)) ?? open[0];
   const reason = target ? can(target) : null;
+  const life = lifeWords(plan, crew.now);
+  const owns = plan.ownerId === YOU;
+  const waiting = waitingIn(plan, YOU);
+  const full = reason?.code === 'ROLE_FULL';
+  const ex = exchangeOf(plan, plan.slots.find((s) => s.role !== 'Connector') ?? plan.slots[0]);
+  const exWords = exchangeWords(ex, Math.max(plan.slots[0]?.filledBy.length ?? 1, plan.slots[0]?.need ?? 1), !!plan.weekly && ex.type === 'pay_in');
+  const closes = `${fmtShortDate(plan.deadline)}, ${fmtTime(plan.deadline)}`;
+  const failsAt = st.failsAt ? `${fmtWeekday(st.failsAt).slice(0, 3)} ${fmtTime(st.failsAt)}` : '';
+  const say = (ok: boolean, words: string) => setMsg(ok ? null : words);
 
   const take = () => {
     if (!target) return;
-    if (!isJoin && !store.me.idChecked) {
+    if (needsId(plan) && !store.me.idChecked) {
       router.push({ pathname: '/id', params: { id: plan.id, role: target } });
       return;
     }
@@ -72,9 +82,15 @@ function CrewBody({ crew }: { crew: CrewView }) {
   const room = () => router.push({ pathname: '/room/[id]', params: { id: plan.id } });
 
   const others = plan.slots.flatMap((s) => s.filledBy).filter((p) => p !== YOU);
-  const line = st.happening
-    ? 'Every role is filled'
-    : `${word(st.total - st.filled)} more ${isJoin ? (st.total - st.filled === 1 ? 'person' : 'people') : st.total - st.filled === 1 ? 'role' : 'roles'} and it happens`;
+  const line = st.life === 'failed'
+    ? 'It didn’t fill by the deadline'
+    : st.life === 'cancelled'
+      ? 'Called off'
+      : st.life === 'short'
+        ? `Short by ${word(st.left)} at the deadline`
+        : st.happening
+    ? plan.events?.some((e) => e.kind === 'go anyway') ? 'Going ahead with fewer' : isJoin ? 'Enough are in' : 'Every job is taken'
+    : `${word(st.left)} more ${isJoin ? (st.left === 1 ? 'person' : 'people') : st.left === 1 ? 'job' : 'jobs'} and it happens`;
 
   const parallax = {
     transform: [
@@ -106,11 +122,16 @@ function CrewBody({ crew }: { crew: CrewView }) {
 
         <View style={{ marginTop: -LIFT, paddingHorizontal: 20 }}>
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-            <DemoPill label={isJoin ? 'Join plan' : 'Crew'} />
-            <View style={[styles.chip, { backgroundColor: c.sf }]}>
-              <Icon name="shield" size={14} color={c.oki} />
-              <Text style={{ color: c.oki, fontSize: 13, fontWeight: '700' }}>ID-checked crew</Text>
+            <DemoPill label={isJoin ? (plan.verb === 'got' ? 'Offer' : 'Join plan') : 'Crew'} />
+            <View testID="life-tag" style={[styles.chip, { backgroundColor: life.ok ? c.okb : life.life === 'short' ? c.wnb : c.sf }]}>
+              <Text style={{ color: life.ok ? c.oki : life.life === 'short' ? c.wni : c.ink, fontSize: 13, fontWeight: '700' }}>{life.tag}</Text>
             </View>
+            {needsId(plan) ? (
+              <View style={[styles.chip, { backgroundColor: c.sf }]}>
+                <Icon name="shield" size={14} color={c.oki} />
+                <Text style={{ color: c.oki, fontSize: 13, fontWeight: '700' }}>ID-checked</Text>
+              </View>
+            ) : null}
           </View>
           <Text style={[styles.title, { color: c.ink }]}>{plan.title}</Text>
           <View style={styles.prov}>
@@ -122,7 +143,7 @@ function CrewBody({ crew }: { crew: CrewView }) {
               </View>
             )}
             <Text numberOfLines={1} style={{ color: c.mu, fontSize: 15, flexShrink: 1 }}>
-              <Text style={{ color: c.ink, fontWeight: '700' }}>{owner.full}</Text> · Connector · {owner.vouches} vouches
+              <Text style={{ color: c.ink, fontWeight: '700' }}>{owner.full}</Text> · {plan.starter === 'business' ? 'Business' : 'Started it'} · {owner.vouches} vouches
             </Text>
           </View>
 
@@ -134,14 +155,14 @@ function CrewBody({ crew }: { crew: CrewView }) {
                 <Text style={{ color: c.fa, fontSize: 22 }}>/{st.total}</Text>
               </Text>
               <View style={[styles.gtx, { borderLeftColor: c.ln }]}>
-                <Text style={{ color: c.ink, fontSize: 17, fontWeight: '700' }}>{isJoin ? 'people in' : 'roles filled'}</Text>
+                <Text style={{ color: c.ink, fontSize: 17, fontWeight: '700' }}>{isJoin ? 'people in' : 'jobs taken'}</Text>
                 <Text style={{ color: c.mu, fontSize: 14, marginTop: 1 }}>{line}</Text>
               </View>
             </View>
             <View style={{ marginTop: 16 }}>
               {isJoin ? (
                 <View style={styles.seats}>
-                  {Array.from({ length: Math.min(st.total, 10) }, (_, i) => {
+                  {Array.from({ length: Math.min(Math.max(st.total, plan.slots[0].filledBy.length), 10) }, (_, i) => {
                     const who = plan.slots[0].filledBy[i];
                     return who === YOU ? (
                       <View key={i} style={[styles.seat, { backgroundColor: c.ac, borderColor: c.sf }]}>
@@ -177,7 +198,7 @@ function CrewBody({ crew }: { crew: CrewView }) {
                             <Icon name={ROLE[s.role].icon} size={11} color={c.ink} />
                           </View>
                         </View>
-                        <Text style={{ color: c.ink, fontSize: 14, fontWeight: '800', marginTop: 8 }}>{s.role}</Text>
+                        <Text style={{ color: c.ink, fontSize: 14, fontWeight: '800', marginTop: 8 }} numberOfLines={1}>{labelOf(s)}</Text>
                         <Text style={{ color: fit ? c.aci : c.mu, fontSize: 12, fontWeight: fit ? '700' : '500', marginTop: 1 }} numberOfLines={1}>
                           {fit ? 'Fits you' : who === YOU ? 'You' : p ? `${p.name} · ${s.role === 'Connector' ? 'lead' : p.has.replace(/^has /, '')}` : 'Open'}
                         </Text>
@@ -191,16 +212,25 @@ function CrewBody({ crew }: { crew: CrewView }) {
               <Text style={{ color: c.mu, fontSize: 14 }}>
                 <Text style={{ color: c.ink, fontWeight: '700' }}>{spanWords(plan)}</Text>
               </Text>
-              <Text style={{ color: c.mu, fontSize: 14 }}>Closes {fmtShortDate(plan.deadline)}, 6 pm</Text>
+              <Text style={{ color: c.mu, fontSize: 14 }}>{st.life === 'failed' || st.life === 'short' ? 'Closed' : 'Closes'} {closes}</Text>
             </View>
           </Card>
 
           {!isJoin && !mine && !st.happening && target ? (
             <Say size={27} style={{ marginTop: 22 }}>
               I’m in as <Tile icon={ROLE[target].icon} />
-              <B>the {target}</B> from <Cal month={MON[new Date(plan.span.from).getUTCMonth()]} day={dayNum(plan.span.from)} />
+              <B>{labelOf(plan.slots.find((s) => s.role === target)!).toLowerCase()}</B> from <Cal month={MON[new Date(plan.span.from).getUTCMonth()]} day={dayNum(plan.span.from)} />
               <B>{fmtShortDate(plan.span.from)}</B> to <Cal month={MON[new Date(plan.span.to).getUTCMonth()]} day={dayNum(plan.span.to)} />
               <B>{fmtShortDate(plan.span.to)}.</B>
+            </Say>
+          ) : !isJoin && plan.what ? (
+            <Say size={26} style={{ marginTop: 22 }}>
+              {owner.face ? <Face k={owner.face} /> : null}
+              <B>{owner.name}</B> {owns ? 'need' : 'needs'} <Pic k={meta.thumb} />
+              <B>{`${plan.what.replace(/^to /, 'to ')}`}</B> on <Tile icon="cal" />
+              <B>{fmtShortDate(plan.span.from)}</B> at <Tile icon="pin" />
+              <B>{`${plan.place ?? plan.area}.`}</B> It gives <Tile icon={ex.type === 'swap' || ex.type === 'mix' ? 'swap' : ex.type === 'free' ? 'heart' : 'gbp'} />
+              <B>{`${exWords.replace(/^Pays /, '').toLowerCase()}.`}</B>
             </Say>
           ) : !isJoin ? (
             <Say size={26} style={{ marginTop: 22 }}>
@@ -219,10 +249,12 @@ function CrewBody({ crew }: { crew: CrewView }) {
             </Say>
           ) : (
             <Say size={26} style={{ marginTop: 22 }}>
-              I want <Pic k={meta.thumb} />
-              <B>{plan.title}</B> on <Tile icon="cal" />
-              <B>{fmtShortDate(plan.span.from)}</B> for up to <Tile icon="gbp" />
-              <B>{money(plan.pay.priceMinor)}</B> if <B>{st.total}</B> join.
+              {owner.face ? <Face k={owner.face} /> : null}
+              <B>{owner.name}</B> {plan.verb === 'got' ? (owns ? 'have got' : 'has got') : owns ? 'want' : 'wants'} <Pic k={meta.thumb} />
+              <B>{(plan.what ?? plan.title).replace(/^./, (x) => x.toLowerCase())}</B> {plan.weekly ? 'every' : 'on'} <Tile icon="cal" />
+              <B>{plan.weekly ? fmtWeekday(plan.span.from) : fmtShortDate(plan.span.from)}</B> at <Tile icon="pin" />
+              <B>{plan.place ?? plan.area}</B> for <Tile icon={ex.type === 'swap' || ex.type === 'mix' ? 'swap' : ex.type === 'free' ? 'heart' : 'gbp'} />
+              <B>{exWords.toLowerCase()}</B>{plan.verb === 'got' ? '.' : <> if <B>{String(st.total)}</B> join.</>}
             </Say>
           )}
 
@@ -246,7 +278,7 @@ function CrewBody({ crew }: { crew: CrewView }) {
                       </View>
                     )}
                     <View style={{ flex: 1 }}>
-                      <Text style={{ color: c.ink, fontSize: 16, fontWeight: '700' }}>{s.role}</Text>
+                      <Text style={{ color: c.ink, fontSize: 16, fontWeight: '700' }}>{labelOf(s)}{s.required === false ? ' · nice to have' : ''}</Text>
                       <Text style={{ color: c.mu, fontSize: 13.5, marginTop: 1 }} numberOfLines={1}>
                         {who ? `${who === YOU ? 'You' : p!.name} · ${meta.roleNote[s.role] ?? ROLE[s.role].does}` : `Open · ${meta.roleNote[s.role] ?? ROLE[s.role].does}`}
                       </Text>
@@ -265,20 +297,54 @@ function CrewBody({ crew }: { crew: CrewView }) {
           ) : null}
 
           {msg ? <ReasonBox copy={{ tone: 'warn', t: msg }} /> : null}
-          {st.happening ? (
-            <ReasonBox copy={{ tone: 'ok', t: 'It’s happening. Every slot is filled.', s: 'Next: say you’re in, book the handover, then vouch.' }} />
+          {st.life === 'short' ? (
+            <>
+              <ReasonBox
+                copy={{
+                  tone: 'warn',
+                  t: `It’s short: ${st.filled} of ${st.total} by the deadline.`,
+                  s: owns
+                    ? `Go anyway with who’s in, or let it fail. If you do nothing, it fails ${failsAt} and nobody pays.`
+                    : `${owner.name} can go anyway. Else it fails ${failsAt} and nobody pays.`,
+                }}
+              />
+              {owns ? (
+                <View testID="owner-actions" style={{ marginTop: 12, gap: 6 }}>
+                  <Btn label={`Go anyway with ${st.filled}`} onPress={() => say(store.goAnyway(plan.id), 'Could not go ahead.')} />
+                  <Btn label="Give it 2 more days" kind="ghost" onPress={() => say(store.extend(plan.id, 2), 'You can extend twice at most.')} />
+                  <Btn label="Let it fail. Nobody pays" kind="ghost" onPress={() => say(store.letFail(plan.id), 'Could not change it.')} />
+                </View>
+              ) : null}
+            </>
+          ) : st.life === 'failed' ? (
+            <ReasonBox copy={{ tone: 'off', t: 'It didn’t fill. Nobody paid.', s: 'Every hold was dropped. Start it again with new terms any time.' }} />
+          ) : st.life === 'cancelled' ? (
+            <ReasonBox copy={{ tone: 'off', t: 'Called off. Nobody paid.', s: 'Everyone in was told why.' }} />
+          ) : st.happening ? (
+            <ReasonBox copy={{ tone: 'ok', t: plan.events?.some((e) => e.kind === 'go anyway') ? 'It’s happening, with fewer people.' : isJoin ? 'It’s happening. Enough are in.' : 'It’s happening. Every job is taken.', s: isJoin ? 'Next: each person confirms. Late joiners can come in up to the max.' : 'Next: say you’re in, book the handover, then vouch.' }} />
+          ) : waiting ? (
+            <ReasonBox copy={{ tone: 'info', t: `You’re number ${waiting.waitlist!.indexOf(YOU) + 1} on the waitlist.`, s: 'If someone drops out, their place is yours.' }} />
           ) : mine ? (
-            <ReasonBox copy={{ tone: 'info', t: `You’re the ${mine.role === 'Joiner' ? 'newest one in' : mine.role}.`, s: `It happens when ${word(st.total - st.filled)} more ${isJoin ? 'join' : 'roles fill'}.` }} />
+            <ReasonBox copy={{ tone: 'info', t: owns ? 'You started this.' : isJoin ? 'You’re in.' : `You’re in as ${labelOf(mine).toLowerCase()}.`, s: `It happens when ${word(st.left)} more ${isJoin ? (st.left === 1 ? 'joins' : 'join') : st.left === 1 ? 'job is taken' : 'jobs are taken'}. Closes ${closes}.` }} />
+          ) : null}
+          {owns && (st.life === 'open' || st.life === 'filling') ? (
+            <View testID="owner-actions" style={{ marginTop: 8 }}>
+              <Btn label="Give it 2 more days" kind="ghost" onPress={() => say(store.extend(plan.id, 2), 'You can extend twice at most.')} />
+              <Btn label="Call it off" kind="ghost" onPress={() => say(store.cancel(plan.id), 'Could not call it off.')} />
+            </View>
           ) : null}
 
           <View style={[styles.money, { backgroundColor: c.sf }]}>
             <Icon name="lock" size={18} color={c.mu} />
             <Text style={{ color: c.mu, fontSize: 13.5, lineHeight: 19, flex: 1 }}>
-              Nothing is taken until it happens. Money sits with a payment partner, never with Enough.
-              {plan.pay.swap ? ' Cash or a swap is fine too.' : ''}
+              {ex.type === 'free' || ex.type === 'swap'
+                ? 'No money moves in this plan.'
+                : 'Nothing is taken until it happens. Money sits with a payment partner, never with Enough.'}
+              {ex.type === 'mix' ? ' Cash or a swap is fine too.' : ''}
+              {plan.rules?.noShowFeeMinor ? ` No-show fee is on.` : ''}
             </Text>
           </View>
-          {!isJoin ? (
+          {needsId(plan) ? (
             <View style={[styles.money, { backgroundColor: c.sf, marginTop: 8 }]}>
               <Icon name="camera" size={18} color={c.mu} />
               <Text style={{ color: c.mu, fontSize: 13.5, lineHeight: 19, flex: 1 }}>Everyone shows ID before they join. Photos of what is inside at every handover.</Text>
@@ -289,24 +355,36 @@ function CrewBody({ crew }: { crew: CrewView }) {
 
       <View style={[styles.dock, { paddingBottom: insets.bottom + 14, backgroundColor: c.cv }]}>
         <LinearGradient colors={[alpha(c.cv, 0), c.cv]} style={styles.dockFade} pointerEvents="none" />
-        {st.happening && mine ? (
-          <Btn label="Open the crew room" onPress={room} />
+        {st.closed ? (
+          <Btn label={st.life === 'failed' && owns ? 'Start it again' : 'Back to plans'} kind={st.life === 'failed' && owns ? 'dark' : 'ghost'} onPress={() => (st.life === 'failed' && owns ? router.replace({ pathname: '/start', params: { verb: plan.verb ?? 'want', q: plan.what ?? plan.title } }) : router.replace('/'))} />
+        ) : waiting ? (
+          <Btn label="Leave the waitlist" kind="ghost" onPress={() => store.leave(plan.id)} />
+        ) : st.happening && mine ? (
+          <>
+            <Btn label={isJoin ? 'Share it with neighbours' : 'Open the crew room'} onPress={isJoin ? () => router.replace('/') : room} />
+            {!owns ? <Btn label="I can’t make it" kind="ghost" onPress={() => store.leave(plan.id)} /> : null}
+          </>
         ) : mine ? (
-          <Btn label={isJoin ? 'Share it with neighbours' : 'Open the crew room'} kind="dark" onPress={isJoin ? () => router.replace('/') : room} />
-        ) : st.happening || !target ? (
+          <>
+            <Btn label={isJoin ? 'Share it with neighbours' : 'Open the crew room'} kind="dark" onPress={isJoin ? () => router.replace('/') : room} />
+            {!owns ? <Btn label="Leave this plan" kind="ghost" onPress={() => store.leave(plan.id)} /> : null}
+          </>
+        ) : full && target ? (
+          <Btn label="Join the waitlist" onPress={() => say(store.wait(plan.id, target), 'Could not join the waitlist.')} />
+        ) : (st.happening && !isJoin) || !target ? (
           <Btn label="Back to plans" kind="ghost" onPress={() => router.replace('/')} />
         ) : (
           <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
             <View style={[styles.pay, { backgroundColor: c.sf, borderColor: c.ln }]}>
-              <Text style={{ color: c.ink, fontSize: 16, fontWeight: '800' }}>{money(plan.pay.priceMinor)}</Text>
-              {plan.pay.swap ? <Text style={{ color: c.mu, fontSize: 12 }}>or a swap</Text> : null}
+              <Text style={{ color: c.ink, fontSize: 16, fontWeight: '800' }}>{priceWords(plan).replace(' or a swap', '')}</Text>
+              {ex.type === 'mix' ? <Text style={{ color: c.mu, fontSize: 12 }}>or a swap</Text> : null}
             </View>
             <View style={{ flex: 1 }}>
-              <Btn label={isJoin ? 'I’m in' : `Take the ${target} slot`} onPress={take} />
+              <Btn label={isJoin ? 'I’m in' : `Take the ${target === 'Helper' ? labelOf(plan.slots.find((s) => s.role === target)!).toLowerCase() : target} slot`} onPress={take} />
             </View>
           </View>
         )}
-        {!mine && reason && reason.code !== 'OK' ? (
+        {!mine && !waiting && !full && !st.closed && reason && reason.code !== 'OK' ? (
           <Text style={{ color: c.wni, fontSize: 13, textAlign: 'center', marginTop: 8 }}>{takeWords(reason)}</Text>
         ) : !mine && !st.happening && !isJoin && plan.ownerId !== YOU ? (
           <Btn label={`Ask ${owner.name}`} kind="ghost" onPress={room} />

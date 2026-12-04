@@ -32,6 +32,48 @@ Bugs found while running the app in Expo Go from the dev server (`npx expo start
 - **Fix:** the sheet wrapper gets `zIndex: 40` (and `elevation: 20` for Android), so it covers the bar while open.
 - **Commit:** 71d7298
 
+## 4. Screenshots: `locator('[data-testid="give-free"]')` timed out (open plans, PR #7)
+
+- **Error:** `STEP FAILED builder want locator.click: Timeout 30000ms exceeded. waiting for locator('[data-testid="give-free"]')` in CI run 47388749085, light and dark.
+- **Cause:** the screenshot script tapped "Free help" while the builder was still on "Where?". It missed one "Next" before "What changes hands?". The app was fine.
+- **Fix:** `scripts/shots.mjs` taps Next before the money question.
+- **Commit:** 3db9328
+
+## 5. Builder sentence ran off the screen
+
+- **Error:** none logged. In `light-14k-start-need-check.png`, "move a sofa to my new flat" and "someone with a van and a strong pair of arms" ran past the right edge.
+- **Cause:** `<Say>` keeps each `<Tok>` (a tappable word) as one box that cannot wrap. The builder put a whole typed answer in one `<Tok>`.
+- **Fix:** `toks()` in `src/app/start.tsx` splits typed text into one `<Tok>` per word, all with the same tap. The sentence now wraps like the rest.
+- **Commit:** 3db9328
+
+## 6. "Closed Thu Thu 17 Dec"
+
+- **Error:** none logged. Plan pages said "Closes Thu Thu 17 Dec, 6 pm".
+- **Cause:** `fmtShortDate` already has the weekday, and the plan page added it again.
+- **Fix:** the deadline line uses `fmtShortDate` and the time only.
+- **Commit:** 3db9328
+
+## 7. "Needs 2 more" when only 1 was needed; failed plans said "six more and it happens"
+
+- **Error:** none logged. The litter pick showed "Needs 2 more" and "two more roles". The failed bike morning said "six more people and it happens".
+- **Cause:** the screens counted `total - filled`, which includes optional jobs ("Tea and biscuits") and ignores the plan's state.
+- **Fix:** `planStatus` now returns `left`: people still needed, required jobs only. Cards and plan pages use it, and failed, short and called-off plans say so instead.
+- **Commit:** 3db9328
+
+## 8. Screenshots: `locator('[data-testid="tab-home"]')` timed out
+
+- **Error:** `STEP FAILED builder want locator.click: Timeout 30000ms exceeded. waiting for locator('[data-testid="tab-home"]')` in CI run 47390452236.
+- **Cause:** the bottom bar is hidden on plan pages (by design), so the script could not tap Home there.
+- **Fix:** the script taps the plan's own "Share it with neighbours" button, which goes Home and keeps the new plan in memory.
+- **Commit:** def41b1
+
+## 9. Wrong words on the plan page
+
+- **Error:** none logged. Screens said "You’re in as households.", "when one more join", and "Enough are in" for 6 of 8 after the starter chose go anyway.
+- **Cause:** the crew wording was reused for Join plans, and the header line did not know about "go anyway".
+- **Fix:** Join plans say "You’re in."; "one more joins"; after go anyway the header says "Going ahead with fewer".
+- **Commit:** def41b1
+
 ## Notes, not bugs
 
 - `expo start` rewrote `tsconfig.json`: it dropped `.expo/types` from `include`. The change was reverted and never committed.

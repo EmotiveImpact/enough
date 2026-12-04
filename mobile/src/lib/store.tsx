@@ -1,10 +1,20 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { DEMO_NOW, SEEDS } from './demo';
-import { CREW_SEEDS, type Have } from './crews';
+import { CREW_SEEDS, OPEN_SEEDS, type Have } from './crews';
+import { RULES } from './rules';
 import {
   YOU,
   advance,
+  buildPlan,
+  cancelPlan,
   checkTake,
+  exchangeOf,
+  extendDeadline,
+  goAnyway,
+  joinWaitlist,
+  leaveSlot,
+  letFail,
+  shareAt,
   confirmPlace,
   match,
   myPledge,
@@ -17,6 +27,7 @@ import {
   withdrawTerms,
   type Agg,
   type Ask,
+  type Draft,
   type Plan,
   type PlanReason,
   type Role,
@@ -41,19 +52,6 @@ export type Room = {
 };
 const emptyRoom = (): Room => ({ ticks: {}, photos: [false, false, false], vouches: {} });
 
-/** What the composer saves. */
-export type NewPlan = {
-  mode: 'join' | 'crew';
-  title: string;
-  span: { from: string; to: string };
-  priceMinor: number;
-  swap: boolean;
-  /** join: people needed. crew: the roles needed besides you. */
-  count: number;
-  roles: Role[];
-  /** join: are you in, or are you the business offering it? */
-  youJoin: boolean;
-};
 
 type Store = {
   now: number;
@@ -66,8 +64,17 @@ type Store = {
   withdraw: (slug: string) => void;
   confirm: (slug: string) => boolean;
   reset: (slug: string) => void;
-  create: (p: NewPlan) => string;
+  /** Publish what the start anything builder made. Returns the new plan's id. */
+  publish: (d: Draft) => string;
   take: (id: string, role: Role) => PlanReason;
+  /** Leave, or drop out. Someone waiting takes your place. */
+  leave: (id: string) => void;
+  wait: (id: string, role: Role) => boolean;
+  /** Starter only. */
+  goAnyway: (id: string) => boolean;
+  letFail: (id: string) => boolean;
+  cancel: (id: string) => boolean;
+  extend: (id: string, days: number) => boolean;
   step: (id: string, to: Stage) => boolean;
   checkId: () => void;
   setHaves: (h: Have[]) => void;
@@ -76,21 +83,21 @@ type Store = {
 
 const Ctx = createContext<Store | null>(null);
 const seedAll = () => Object.fromEntries(Object.entries(SEEDS).map(([k, f]) => [k, f()]));
-const seedCrews = () => Object.fromEntries(Object.entries(CREW_SEEDS).map(([k, f]) => [k, f()]));
+const PLAN_SEEDS = { ...OPEN_SEEDS, ...CREW_SEEDS };
+const seedCrews = () => Object.fromEntries(Object.entries(PLAN_SEEDS).map(([k, f]) => [k, f()]));
 
-/** Your terms for a slot: free across the whole plan, at the plan's price. */
-export const myAsk = (plan: Plan, role: Role): Ask => ({
-  personId: YOU,
-  role,
-  span: plan.span,
-  priceMinor: plan.pay.priceMinor,
-  swap: plan.pay.swap,
-});
+/** Your terms for a slot: free across the whole plan, at the price it shows you now. */
+export function myAsk(plan: Plan, role: Role, idChecked = false): Ask {
+  const slot = plan.slots.find((s) => s.role === role && s.filledBy.length < Math.max(s.max ?? s.need, s.need)) ?? plan.slots.find((s) => s.role === role);
+  const ex = slot ? exchangeOf(plan, slot) : { type: 'pay_in' as const, amountMinor: plan.pay.priceMinor };
+  const priceMinor = ex.type === 'split' ? shareAt(ex.totalMinor ?? 0, (slot?.filledBy.length ?? 0) + 1) : ex.amountMinor;
+  return { personId: YOU, role, span: plan.span, priceMinor, swap: ex.type === 'mix' || ex.type === 'swap', idChecked };
+}
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [aggs, setAggs] = useState<Record<string, Agg>>(seedAll);
   const [plans, setPlans] = useState<Record<string, Plan>>(seedCrews);
-  const [order, setOrder] = useState<string[]>(() => Object.keys(CREW_SEEDS));
+  const [order, setOrder] = useState<string[]>(() => Object.keys(PLAN_SEEDS));
   const [me, setMe] = useState<Me>({ id: YOU, name: 'Edem', idChecked: false, haves: ['space'] });
   const [rooms, setRooms] = useState<Record<string, Room>>({});
   const now = DEMO_NOW;
@@ -102,6 +109,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return next ? { ...all, [slug]: next } : all;
     });
   }, []);
+
+  /** Run a plan change; keep it only when the engine allows it. */
+  const change = (id: string, f: (p: Plan) => Plan | null) => {
+    const next = plans[id] && f(plans[id]);
+    if (next) setPlans((all) => ({ ...all, [id]: next }));
+    return !!next;
+  };
 
   const value = useMemo<Store>(
     () => ({
@@ -120,27 +134,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return ok;
       },
       reset: (slug) => put(slug, () => SEEDS[slug]()),
-      create: (p) => {
+      publish: (d) => {
         const id = `mine-${order.length + 1}`;
-        const slots =
-          p.mode === 'join'
-            ? [{ id: 'join', role: 'Joiner' as Role, need: p.count, filledBy: p.youJoin ? [YOU] : [] }]
-            : [
-                ...p.roles.map((role, i) => ({ id: `r${i}`, role, need: 1, filledBy: [] as string[] })),
-                { id: 'me', role: 'Connector' as Role, need: 1, filledBy: [YOU] },
-              ];
-        const plan: Plan = {
-          id,
-          mode: p.mode,
-          title: p.title,
-          ownerId: YOU,
-          area: 'South London',
-          span: p.span,
-          pay: { priceMinor: p.priceMinor, swap: p.swap },
-          deadline: new Date(Math.min(Date.parse(p.span.from), now + 3 * 864e5)).toISOString(),
-          slots,
-          stage: 'open',
-        };
+        const plan = buildPlan(id, d, YOU, RULES.area, now);
         setPlans((all) => ({ ...all, [id]: plan }));
         setOrder((o) => [id, ...o]);
         return id;
@@ -148,10 +144,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       take: (id, role) => {
         const plan = plans[id];
         if (!plan) return { code: 'CLOSED' };
-        const r = takeSlot(plan, myAsk(plan, role), now);
+        const r = takeSlot(plan, myAsk(plan, role, me.idChecked), now);
         if (r.reason.code === 'OK') setPlans((all) => ({ ...all, [id]: r.plan }));
         return r.reason;
       },
+      leave: (id) => plans[id] && setPlans((all) => ({ ...all, [id]: leaveSlot(all[id], YOU, now) })),
+      wait: (id, role) => change(id, (p) => joinWaitlist(p, YOU, role, now)),
+      goAnyway: (id) => change(id, (p) => goAnyway(p, YOU, now)),
+      letFail: (id) => change(id, (p) => letFail(p, YOU, now)),
+      cancel: (id) => change(id, (p) => cancelPlan(p, YOU, now)),
+      extend: (id, days) => change(id, (p) => extendDeadline(p, YOU, days, now)),
       step: (id, to) => {
         const next = plans[id] && advance(plans[id], to);
         if (next) setPlans((all) => ({ ...all, [id]: next }));
@@ -186,14 +188,14 @@ export function usePlan(slug: string) {
 
 /** Everything a screen needs to know about one crew (or composer plan). */
 export function useCrew(id: string) {
-  const { plans, rooms, now } = useStore();
+  const { plans, rooms, now, me } = useStore();
   const plan = plans[id];
   const room = rooms[id] ?? emptyRoom();
   return useMemo(() => {
     if (!plan) return null;
     const status = planStatus(plan, now);
     const mine = slotOf(plan, YOU);
-    const can = (role: Role) => checkTake(plan, myAsk(plan, role), now);
+    const can = (role: Role) => checkTake(plan, myAsk(plan, role, me.idChecked), now);
     return { plan, status, mine, room, can, now };
-  }, [plan, room, now]);
+  }, [plan, room, now, me.idChecked]);
 }
